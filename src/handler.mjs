@@ -405,8 +405,8 @@ export async function handle(req, { store, chairPin, waitUntil }) {
         return c;
       });
       if (!was && config.predictionRule) {
-        await appendChat(store, { id: newId(), uid: "", name: "Tournament chair", kind: "notice", notice: "prediction", text: "🔮 The prediction rule is on. Final scores are on the leaderboard!", at: Date.now(), reactions: {} });
-        await ctx.later(() => notify(ctx, { title: "🔮 Final scores are in", body: "The chair applied the prediction rule. See where your team finished!", url: "/#board", tag: "prediction" }, { kind: "ruling" }));
+        await appendChat(store, { id: newId(), uid: "", name: "Tournament chair", kind: "notice", notice: "prediction", text: "🏁 Final results are in! The prediction rule has been applied. See the leaderboard.", at: Date.now(), reactions: {} });
+        await ctx.later(() => notify(ctx, { title: "🔮 Final scores are in", body: "The prediction rule is applied. See where your team finished!", url: "/#board", tag: "prediction" }, { kind: "ruling" }));
       }
       if (was && !config.predictionRule)
         await mutate(store, "chat", [], (list) => list.filter((m) => m.notice !== "prediction"));

@@ -340,13 +340,16 @@ footer a{color:inherit}
       <div class="adjlist" id="adjList"></div>
     </div>
 
+    <div class="panel" id="finalPanel">
+      <h2>🏁 Final results</h2>
+      <div id="finalBody"></div>
+      <div class="status" id="predStatus"></div>
+    </div>
+
     <div class="panel">
       <h2>Round control</h2>
       <label class="check"><input type="checkbox" id="lockChk"> Lock scorecards (teams can no longer change scores)</label>
       <p class="note">You can still edit any team's card from the Scorecard tab while locked.</p>
-      <label class="check"><input type="checkbox" id="predChk"> Apply the prediction rule (turn on once all scores are in)</label>
-      <p class="note">Predicted higher than the team scored: minus the difference. Predicted lower: plus the difference. It's applied to gross points, then rulings are added. Turning it on shows everyone the predictions and final scores, and posts to the chat.</p>
-      <div class="status" id="predStatus"></div>
     </div>
 
     <div class="panel">
@@ -835,11 +838,38 @@ function renderAdjList(){
     b.disabled=false;
   });
 }
-$("predChk").onchange=async e=>{
-  const on=e.target.checked,missing=(cfg().teams||[]).filter(t=>t.prediction==null||t.prediction==="").map(t=>t.name);
-  try{await API.call("PATCH","config",{predictionRule:on});await refresh();$("predStatus").textContent=on?(missing.length?`On. No prediction entered for: ${missing.join(", ")}. Their scores aren't changed.`:"On. Everyone can see the final scores now."):"Off. Predictions are hidden again."}
-  catch(_){e.target.checked=!on;$("predStatus").textContent="Couldn't change the prediction rule."}
-};
+/* One button when the round is over: locks scorecards, applies the prediction rule, announces it. */
+let finalConfirm=false;
+function renderFinal(){
+  const c=cfg(),teams=c.teams||[],n=pars().length,body=$("finalBody");
+  if(c.predictionRule){
+    body.innerHTML=`<p class="note"><b>Final results are posted.</b> The prediction rule is applied and scorecards are ${c.locked?"locked":"open"}.</p>
+      <div class="row"><button class="btn" id="finalUndo">Undo final results</button></div>`;
+    $("finalUndo").onclick=()=>setFinal(false);return;
+  }
+  const unfinished=teams.filter(t=>teamCalc(t.id).thru<n).map(t=>`${t.name} (${teamCalc(t.id).thru} of ${n})`);
+  const noPred=teams.filter(t=>t.prediction==null||t.prediction==="").map(t=>t.name);
+  const warn=[unfinished.length?`<li><b>Not finished:</b> ${esc(unfinished.join(", "))}. Their missing holes count as 0 points.</li>`:"",
+    noPred.length?`<li><b>No prediction:</b> ${esc(noPred.join(", "))}. Their scores won't change.</li>`:""].join("");
+  body.innerHTML=finalConfirm
+    ?`<p class="note">This locks scorecards, applies the prediction rule to every team, and announces the final results in chat and by notification.</p>
+      ${warn?`<ul class="steps">${warn}</ul>`:`<p class="note">✓ Every team has finished and has a prediction.</p>`}
+      <div class="row"><button class="btn flag" id="finalGo">Yes, post final results</button><button class="btn" id="finalCancel">Cancel</button></div>`
+    :`<p class="note">When the round is over, tap once to lock scorecards and apply the prediction rule: predicted higher than the team scored, minus the difference; predicted lower, plus the difference. Rulings are added after that.</p>
+      <div class="row"><button class="btn flag" id="finalStart">🏁 Post final results</button></div>`;
+  if($("finalStart"))$("finalStart").onclick=()=>{finalConfirm=true;$("predStatus").textContent="";renderFinal()};
+  if($("finalCancel"))$("finalCancel").onclick=()=>{finalConfirm=false;renderFinal()};
+  if($("finalGo"))$("finalGo").onclick=()=>setFinal(true);
+}
+async function setFinal(on){
+  document.querySelectorAll("#finalBody button").forEach(b=>b.disabled=true);
+  try{
+    await API.call("PATCH","config",on?{locked:true,predictionRule:true}:{predictionRule:false});
+    finalConfirm=false;await refresh();
+    $("predStatus").textContent=on?"Final results are posted. Everyone can see them now.":"Final results are taken down and predictions are hidden again. Scorecards are still locked; unlock them in Round control if teams need to fix scores.";
+  }catch(_){$("predStatus").textContent="That didn't save. Try again."}
+  renderFinal();
+}
 $("lockChk").onchange=async e=>{
   try{await API.call("PATCH","config",{locked:e.target.checked});await refresh()}catch(_){e.target.checked=!e.target.checked;$("cfStatus").textContent="Couldn't change the lock."}
 };
@@ -869,7 +899,7 @@ $("cfSave").onclick=async()=>{
   $("cfSave").disabled=false;
 };
 
-function renderAll(){renderHeader();renderTeamSel();renderRoster();renderBoard();renderFeed();if(!$("view-card").hidden)renderCard();if(st.isChair){renderAdjList();$("lockChk").checked=!!cfg().locked;$("predChk").checked=!!cfg().predictionRule}}
+function renderAll(){renderHeader();renderTeamSel();renderRoster();renderBoard();renderFeed();if(!$("view-card").hidden)renderCard();if(st.isChair){renderAdjList();$("lockChk").checked=!!cfg().locked;renderFinal()}}
 
 /* ---------- sync (polls the server every few seconds) ---------- */
 let pending=0,writeSeq=0,lastRaw="",firstCfg=true,timer=null,inflight=null;

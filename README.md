@@ -45,13 +45,13 @@ Then open http://localhost:8888 and use chair password `1234`. Local data is kep
 
 Each team predicts its Stableford points before the round. The chair enters predictions in **Chair → Event setup** (the Prediction box next to each team). Players can't see them until the rule is turned on.
 
-After all scores are in, the chair checks **Apply the prediction rule** under **Round control**:
+When the round is over, the chair taps **🏁 Post final results** in the Chair tab. The app lists any team that hasn't finished or has no prediction, and on confirm it locks scorecards and applies the rule:
 
 - Predicted higher than the team scored: subtract the difference. Predicted 22, scored 20 → 18.
 - Predicted lower: add the difference. Predicted 15, scored 20 → 25.
 - That's applied to the gross points, then the chair's rulings are added.
 
-The leaderboard then shows Gross, Pred, +/−, Adj and Total. Tapping a team shows the math. Turning the rule on also posts to the chat and sends a notification. Turning it off hides predictions again. Teams with no prediction entered aren't changed.
+The leaderboard then shows Gross, Pred, +/−, Adj and Total. Tapping a team shows the math. Turning the rule on also posts to the chat and sends a notification. **Undo final results** takes it back down and hides predictions again. Teams with no prediction entered aren't changed.
 
 ## Phone notifications
 
