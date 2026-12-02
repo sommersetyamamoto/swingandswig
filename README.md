@@ -41,6 +41,18 @@ Then open http://localhost:8888 and use chair password `1234`. Local data is kep
 - Files live in the same Netlify Blobs store as everything else. Deleting a message deletes its photo or video too. The chat keeps the newest 300 messages and removes older files with them.
 - Every view of a video streams through the site's function, so lots of video counts against your Netlify bandwidth and function usage.
 
+## Prediction rule
+
+Each team predicts its Stableford points before the round. The chair enters predictions in **Chair → Event setup** (the Prediction box next to each team). Players can't see them until the rule is turned on.
+
+After all scores are in, the chair checks **Apply the prediction rule** under **Round control**:
+
+- Predicted higher than the team scored: subtract the difference. Predicted 22, scored 20 → 18.
+- Predicted lower: add the difference. Predicted 15, scored 20 → 25.
+- That's applied to the gross points, then the chair's rulings are added.
+
+The leaderboard then shows Gross, Pred, +/−, Adj and Total. Tapping a team shows the math. Turning the rule on also posts to the chat and sends a notification. Turning it off hides predictions again. Teams with no prediction entered aren't changed.
+
 ## Phone notifications
 
 Players turn these on at the bottom of the **Chat** tab and choose **Chair's rulings only** or **Rulings and chat messages**. Rulings arrive as soon as they're posted or revealed. Hidden rulings send nothing until the chair reveals them.

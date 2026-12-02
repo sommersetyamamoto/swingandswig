@@ -1,7 +1,8 @@
 // Shared API logic for Swing & Swig. Runs as a Netlify Function in production
 // and inside dev-server.mjs locally. `store` is a Netlify Blobs store (or the
 // in-memory stand-in from dev-server.mjs) holding four JSON blobs:
-//   config  – event setup, teams, pars, lock flag
+//   config  – event setup, teams (with each team's score prediction), pars, lock flag,
+//             predictionRule (chair turns it on once the round is done)
 //   scores  – { [teamId]: { holes: { [hole]: strokes | "P" }, updatedAt } }
 //   adjust  – chair rulings [{ id, teamId, points, reason, hidden, at }]
 //   chat    – messages [{ id, uid, name, teamId, text, media?, at, reactions }]
@@ -60,7 +61,7 @@ function needChair(chair) {
 }
 
 function defaultConfig() {
-  return { name: "Swing and Swig", course: "Pearl at Kalauao", date: "", holes: 18, pars: DEFAULT_PARS.slice(), teams: [], locked: false };
+  return { name: "Swing and Swig", course: "Pearl at Kalauao", date: "", holes: 18, pars: DEFAULT_PARS.slice(), teams: [], locked: false, predictionRule: false };
 }
 
 async function read(store, key, fallback) {
@@ -81,7 +82,7 @@ async function mutate(store, key, fallback, fn) {
   throw new HttpError(503, "busy", "The server is busy. Try again.");
 }
 
-function cleanConfig(b, locked) {
+function cleanConfig(b, cur) {
   const holes = +b.holes === 9 ? 9 : 18;
   const parsIn = Array.isArray(b.pars) ? b.pars : [];
   const pars = [];
@@ -96,10 +97,11 @@ function cleanConfig(b, locked) {
       id: /^[A-Za-z0-9_-]{1,24}$/.test(t?.id) ? t.id : "t" + newId().slice(0, 8),
       name: str(t?.name, 40),
       players: str(t?.players, 120),
+      prediction: t?.prediction === "" || t?.prediction == null || !Number.isFinite(+t.prediction) ? null : Math.max(0, Math.min(200, Math.round(+t.prediction))),
     }))
     .filter((t) => t.name && !seen.has(t.id) && seen.add(t.id));
   const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : "";
-  return { name: str(b.name, 80) || "Swing and Swig", course: str(b.course, 80), date, holes, pars, teams, locked: !!locked };
+  return { name: str(b.name, 80) || "Swing and Swig", course: str(b.course, 80), date, holes, pars, teams, locked: !!cur?.locked, predictionRule: !!cur?.predictionRule };
 }
 
 async function state(store, chair, uid) {
@@ -109,8 +111,9 @@ async function state(store, chair, uid) {
     read(store, "adjust", []),
     read(store, "chat", []),
   ]);
+  const hidePred = config && !chair && !config.predictionRule;
   return {
-    config,
+    config: hidePred ? { ...config, teams: config.teams.map(({ prediction, ...t }) => t) } : config,
     scores,
     // Hidden rulings stay secret until the chair reveals them.
     adjust: chair ? adjust : adjust.filter((a) => !a.hidden),
@@ -388,12 +391,25 @@ export async function handle(req, { store, chairPin, waitUntil }) {
     // ---- event setup ----
     if (a === "config" && !b && method === "PUT") {
       needChair(chair);
-      const config = await mutate(store, "config", null, (cur) => cleanConfig(body, cur?.locked));
+      const config = await mutate(store, "config", null, (cur) => cleanConfig(body, cur));
       return json({ config });
     }
     if (a === "config" && !b && method === "PATCH") {
       needChair(chair);
-      const config = await mutate(store, "config", null, (cur) => ({ ...(cur || defaultConfig()), locked: !!body.locked }));
+      let was = false;
+      const config = await mutate(store, "config", null, (cur) => {
+        const c = { ...(cur || defaultConfig()) };
+        was = !!c.predictionRule;
+        if ("locked" in body) c.locked = !!body.locked;
+        if ("predictionRule" in body) c.predictionRule = !!body.predictionRule;
+        return c;
+      });
+      if (!was && config.predictionRule) {
+        await appendChat(store, { id: newId(), uid: "", name: "Tournament chair", kind: "notice", notice: "prediction", text: "🔮 The prediction rule is on. Final scores are on the leaderboard!", at: Date.now(), reactions: {} });
+        await ctx.later(() => notify(ctx, { title: "🔮 Final scores are in", body: "The chair applied the prediction rule. See where your team finished!", url: "/#board", tag: "prediction" }, { kind: "ruling" }));
+      }
+      if (was && !config.predictionRule)
+        await mutate(store, "chat", [], (list) => list.filter((m) => m.notice !== "prediction"));
       return json({ config });
     }
 

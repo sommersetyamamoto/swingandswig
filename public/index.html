@@ -142,8 +142,9 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .pars label{display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--muted);gap:2px}
 .pars input{width:100%;text-align:center;padding:6px 2px}
 @media (max-width:520px){.pars{grid-template-columns:repeat(6,minmax(0,1fr))}}
-.teamrow{display:grid;grid-template-columns:1fr 1.4fr auto;gap:8px;align-items:center}
-@media (max-width:520px){.teamrow{grid-template-columns:1fr auto}.teamrow .pl{grid-column:1/-1;order:3}}
+.teamrow{display:grid;grid-template-columns:1fr 1.4fr 84px auto;gap:8px;align-items:center}
+.teamrow .pr{width:100%;text-align:center}
+@media (max-width:520px){.teamrow{grid-template-columns:1fr 72px auto}.teamrow .pl{grid-column:1/-1;order:3}}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{font:500 13px var(--body);border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:999px;padding:5px 11px;cursor:pointer}
 .stepper{display:flex;align-items:center;gap:6px}
@@ -170,6 +171,12 @@ nav button .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:
 .reacts .add{color:var(--muted)}
 .reacts .del{color:var(--minus);border-color:transparent;background:none}
 .picker{display:flex;gap:4px;flex-wrap:wrap}
+.sm-only{display:none}
+@media (max-width:520px){.sm-only{display:block}}
+.predline{margin:0 0 8px;font-size:14px;text-align:left}
+.teamhead{display:grid;grid-template-columns:1fr 1.4fr 84px auto;gap:8px;font-size:12px;color:var(--muted)}
+.teamhead span:last-child{visibility:hidden}
+@media (max-width:520px){.teamhead{display:none}}
 .choice{display:flex;flex-direction:column;gap:6px}
 .choice label{display:flex;align-items:center;gap:8px;font-size:14px}
 .steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px}
@@ -235,11 +242,12 @@ footer a{color:inherit}
     <div id="offline" class="panel" hidden><p class="note">Can't reach the scoreboard right now. It will reconnect on its own.</p></div>
     <div class="board" id="boardWrap">
       <table>
-        <thead><tr><th class="pos">Pos</th><th class="l">Team</th><th>Thru</th><th class="hide-sm">Pts</th><th>Adj</th><th>Total</th></tr></thead>
+        <thead id="boardHead"><tr><th class="pos">Pos</th><th class="l">Team</th><th>Thru</th><th class="hide-sm">Pts</th><th>Adj</th><th>Total</th></tr></thead>
         <tbody id="boardBody"><tr><td colspan="6" class="empty">Loading the board…</td></tr></tbody>
       </table>
     </div>
     <div class="legend"><span>Bogey 1 · Par 2 · Birdie 3 · Eagle 4 · Albatross 5 · Double bogey or worse 0</span><span>Tap a team for its card.</span></div>
+    <div class="legend" id="predLegend" hidden><span>🔮 <b>Prediction rule is on:</b> predicted higher than you scored, minus the difference; predicted lower, plus the difference. Then the chair's rulings are added.</span></div>
     <div class="panel">
       <h2>Chair's rulings</h2>
       <p class="note" id="pushPlug" hidden><a href="#chat" class="inline" id="pushPlugLink">Get a notification</a> on your phone when the chair makes a ruling.</p>
@@ -336,6 +344,9 @@ footer a{color:inherit}
       <h2>Round control</h2>
       <label class="check"><input type="checkbox" id="lockChk"> Lock scorecards (teams can no longer change scores)</label>
       <p class="note">You can still edit any team's card from the Scorecard tab while locked.</p>
+      <label class="check"><input type="checkbox" id="predChk"> Apply the prediction rule (turn on once all scores are in)</label>
+      <p class="note">Predicted higher than the team scored: minus the difference. Predicted lower: plus the difference. It's applied to gross points, then rulings are added. Turning it on shows everyone the predictions and final scores, and posts to the chat.</p>
+      <div class="status" id="predStatus"></div>
     </div>
 
     <div class="panel">
@@ -350,6 +361,8 @@ footer a{color:inherit}
       <div class="pars" id="parGrid"></div>
       <div class="note num" id="parTotal"></div>
       <h3>Teams</h3>
+      <p class="note">Prediction is the Stableford points each team predicts. Players can't see predictions until you turn on the prediction rule.</p>
+      <div class="teamhead"><span>Team</span><span>Players</span><span style="text-align:center">Prediction</span><span>Remove</span></div>
       <div id="teamList" style="display:flex;flex-direction:column;gap:8px"></div>
       <div class="row"><button class="btn" id="addTeam">Add team</button></div>
       <div class="row" style="justify-content:flex-end"><span class="status" id="cfStatus"></span><button class="btn primary" id="cfSave">Save setup</button></div>
@@ -401,8 +414,15 @@ function teamCalc(id){
   const h=teamHoles(id),p=pars();let base=0,thru=0;
   p.forEach((par,i)=>{const s=h[i+1];if(s!=null){thru++;base+=pts(s,par)}});
   const adj=st.adjust.filter(a=>a.teamId===id&&!a.hidden).reduce((t,a)=>t+(+a.points||0),0);
-  return{base,thru,adj,total:base+adj};
+  // Prediction rule (chair turns it on after the round): predicted higher than you scored → minus the
+  // difference; predicted lower → plus the difference. Applied to the gross points, then rulings are added.
+  const team=(cfg().teams||[]).find(t=>t.id===id),pred=team&&team.prediction!=null&&team.prediction!==""?+team.prediction:null;
+  const rule=!!cfg().predictionRule&&pred!=null;
+  const swing=rule?(pred>base?-(pred-base):base-pred):0;
+  const net=base+swing;
+  return{base,thru,adj,pred,rule,swing,net,total:net+adj};
 }
+const sgn=n=>n>0?"+"+n:n<0?"−"+Math.abs(n):"0";
 
 /* ---------- tabs ---------- */
 function show(v){
@@ -474,6 +494,7 @@ function msgHtml(m,teams){
     const canDel=mine||st.isChair;
     return `<div class="reacts">${chips}<button class="add" data-pick="${esc(m.id)}" aria-label="Add reaction">${chat.picker===m.id?"×":"☺ +"}</button>${picker}${canDel?`<button class="del" data-del="${esc(m.id)}">${chat.confirmDel===m.id?"Confirm delete":"Delete"}</button>`:""}</div>`;
   };
+  if(m.kind==="notice")return `<div class="msg ruling-msg"><div class="who"><b>Tournament chair</b> · ${time}</div><div class="rcard" style="grid-template-columns:1fr"><div><b>${esc(m.text)}</b></div></div>${reacts()}</div>`;
   if(m.kind==="ruling"&&m.ruling){
     const p=+m.ruling.points;
     return `<div class="msg ruling-msg"><div class="who"><b>⚖️ Chair's ruling</b> · ${time}</div>
@@ -654,7 +675,11 @@ function renderBoard(){
   if(!st.ready&&!st.config){return}
   if(!teams.length){body.innerHTML=`<tr><td colspan="6" class="empty">No teams yet. The tournament chair adds teams in the Chair tab, then they appear here.</td></tr>`;return}
   const rows=teams.map(t=>({t,...teamCalc(t.id)})).sort((a,b)=>b.total-a.total||b.base-a.base||a.t.name.localeCompare(b.t.name));
-  const n=pars().length;
+  const n=pars().length,R=!!cfg().predictionRule,cols=R?7:6;
+  const head=R?`<tr><th class="pos">Pos</th><th class="l">Team</th><th class="hide-sm">Gross</th><th class="hide-sm">Pred</th><th>+/−</th><th>Adj</th><th>Total</th></tr>`
+    :`<tr><th class="pos">Pos</th><th class="l">Team</th><th>Thru</th><th class="hide-sm">Pts</th><th>Adj</th><th>Total</th></tr>`;
+  if($("boardHead").innerHTML!==head)$("boardHead").innerHTML=head;
+  $("predLegend").hidden=!R;
   let html="",prev=null,pos=0;
   rows.forEach((r,i)=>{
     if(r.total!==prev){pos=i+1;prev=r.total}
@@ -662,15 +687,22 @@ function renderBoard(){
     const adjCls=r.adj>0?"p":r.adj<0?"m":"";
     html+=`<tr class="team ${pos===1&&r.thru+r.adj!==0?"lead":""}" data-id="${esc(r.t.id)}" tabindex="0">
       <td class="pos">${tie?"T":""}${pos}</td>
-      <td class="l"><div class="tname">${esc(r.t.name)}</div>${r.t.players?`<div class="players">${esc(r.t.players)}</div>`:""}</td>
-      <td>${r.thru===0?"–":r.thru===n?"F":r.thru}</td>
-      <td class="hide-sm">${r.base}</td>
+      <td class="l"><div class="tname">${esc(r.t.name)}</div>${r.t.players?`<div class="players">${esc(r.t.players)}</div>`:""}${R?`<div class="players sm-only">${r.base} pts · ${r.pred!=null?"predicted "+r.pred:"no prediction"}</div>`:""}</td>
+      ${R?`<td class="hide-sm">${r.base}</td><td class="hide-sm">${r.pred??"–"}</td><td class="adj ${r.swing>0?"p":r.swing<0?"m":""}">${r.rule?sgn(r.swing):"–"}</td>`
+        :`<td>${r.thru===0?"–":r.thru===n?"F":r.thru}</td><td class="hide-sm">${r.base}</td>`}
       <td class="adj ${adjCls}">${r.adj>0?"+"+r.adj:r.adj||"–"}</td>
       <td class="total">${r.total}</td></tr>`;
-    if(st.openRow===r.t.id)html+=`<tr class="detail"><td colspan="6">${miniCard(r.t.id)}</td></tr>`;
+    if(st.openRow===r.t.id)html+=`<tr class="detail"><td colspan="${cols}">${R?predLine(r):""}${miniCard(r.t.id)}</td></tr>`;
   });
   body.innerHTML=html;
   body.querySelectorAll("tr.team").forEach(tr=>{const go=()=>{st.openRow=st.openRow===tr.dataset.id?null:tr.dataset.id;renderBoard()};tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go()}});
+}
+function predLine(r){
+  const rul=r.adj?` ${r.adj>0?"+":"−"} ${Math.abs(r.adj)} from ${Math.abs(r.adj)===1?"a ruling":"rulings"} = <b>${r.total}</b>`:"";
+  if(!r.rule)return `<p class="predline">No prediction entered, so the prediction rule doesn't change this team's score: ${r.base} gross pts${rul||` = <b>${r.total}</b>`}</p>`;
+  const d=Math.abs(r.pred-r.base);
+  const why=r.pred>r.base?`predicted ${r.pred}, ${d} over, so minus ${d}`:r.pred<r.base?`predicted ${r.pred}, ${d} under, so plus ${d}`:`predicted ${r.pred}, spot on, no change`;
+  return `<p class="predline">${r.base} gross pts (${why}) = ${rul?r.net:`<b>${r.net}</b>`}${rul}</p>`;
 }
 function miniCard(id){
   const p=pars(),h=teamHoles(id);
@@ -728,7 +760,7 @@ function renderCard(){
   });
   $("cardTable").innerHTML=st.team?html:`<p class="note">Choose your team above to start scoring.</p>`;
   $("cardTable").querySelectorAll("td[data-i]").forEach(td=>td.onclick=()=>{st.hole=+td.dataset.i;renderCard();window.scrollTo({top:0,behavior:"smooth"})});
-  $("sumline").innerHTML=st.team?`<span><b class="num">${c.base}</b>points</span><span><b class="num">${c.adj>0?"+"+c.adj:c.adj}</b>rulings</span><span><b class="num">${c.total}</b>total</span><span><b class="num">${c.thru}</b>of ${p.length} holes</span>`:"";
+  $("sumline").innerHTML=st.team?`<span><b class="num">${c.base}</b>points</span>${c.rule?`<span><b class="num">${sgn(c.swing)}</b>prediction (${c.pred})</span>`:""}<span><b class="num">${c.adj>0?"+"+c.adj:c.adj}</b>rulings</span><span><b class="num">${c.total}</b>total</span><span><b class="num">${c.thru}</b>of ${p.length} holes</span>`:"";
 }
 $("prevH").onclick=()=>{const n=pars().length;st.hole=(st.hole-1+n)%n;renderCard()};
 $("nextH").onclick=()=>{const n=pars().length;st.hole=(st.hole+1)%n;renderCard()};
@@ -757,7 +789,9 @@ $("pinForm").addEventListener("submit",async e=>{
   const pin=$("pinInput").value.trim();if(!pin)return;
   $("pinStatus").textContent="Checking…";
   const old=API.pin;API.pin=pin;
-  try{await API.call("POST","chair/check",{});ls.set("ss-pin",pin);$("pinInput").value="";$("pinStatus").textContent="";st.isChair=true;loadDraft();$("tab-chair").hidden=false;renderChairGate();lastRaw="";refresh()}
+  try{await API.call("POST","chair/check",{});ls.set("ss-pin",pin);$("pinInput").value="";$("pinStatus").textContent="Loading…";
+    // Reload everything as the chair first: players' copy hides predictions, and saving setup from it would erase them.
+    lastRaw="";await refresh();st.isChair=true;loadDraft();$("tab-chair").hidden=false;renderChairGate();renderAll();$("pinStatus").textContent=""}
   catch(err){API.pin=old;$("pinStatus").textContent=err.status===403||err.status===503?err.message:"Couldn't check the password. Try again."}
 });
 $("chairOut").onclick=()=>{API.pin="";ls.set("ss-pin",null);st.isChair=false;$("tab-chair").hidden=true;lastRaw="";show("board");renderChairGate();refresh()};
@@ -801,6 +835,11 @@ function renderAdjList(){
     b.disabled=false;
   });
 }
+$("predChk").onchange=async e=>{
+  const on=e.target.checked,missing=(cfg().teams||[]).filter(t=>t.prediction==null||t.prediction==="").map(t=>t.name);
+  try{await API.call("PATCH","config",{predictionRule:on});await refresh();$("predStatus").textContent=on?(missing.length?`On. No prediction entered for: ${missing.join(", ")}. Their scores aren't changed.`:"On. Everyone can see the final scores now."):"Off. Predictions are hidden again."}
+  catch(_){e.target.checked=!on;$("predStatus").textContent="Couldn't change the prediction rule."}
+};
 $("lockChk").onchange=async e=>{
   try{await API.call("PATCH","config",{locked:e.target.checked});await refresh()}catch(_){e.target.checked=!e.target.checked;$("cfStatus").textContent="Couldn't change the lock."}
 };
@@ -813,8 +852,8 @@ function renderSetup(){
   $("parGrid").innerHTML=g;
   $("parGrid").querySelectorAll("input").forEach((inp,i)=>inp.oninput=()=>{d.pars[i]=Math.max(3,Math.min(6,+inp.value||4));parTot()});
   parTot();
-  $("teamList").innerHTML=d.teams.length?d.teams.map((t,i)=>`<div class="teamrow"><input id="tn${i}" value="${esc(t.name)}" placeholder="Team name" aria-label="Team name"><input class="pl" id="tp${i}" value="${esc(t.players||"")}" placeholder="Players (optional)" aria-label="Players"><button class="btn danger" data-i="${i}">Remove</button></div>`).join(""):`<p class="note">No teams yet. Add one for each group on the course.</p>`;
-  d.teams.forEach((t,i)=>{$("tn"+i).oninput=e=>t.name=e.target.value;$("tp"+i).oninput=e=>t.players=e.target.value});
+  $("teamList").innerHTML=d.teams.length?d.teams.map((t,i)=>`<div class="teamrow"><input id="tn${i}" value="${esc(t.name)}" placeholder="Team name" aria-label="Team name"><input class="pl" id="tp${i}" value="${esc(t.players||"")}" placeholder="Players (optional)" aria-label="Players"><input class="pr" id="tr${i}" type="number" min="0" max="200" inputmode="numeric" value="${t.prediction??""}" placeholder="Pred." aria-label="Prediction for ${esc(t.name)}"><button class="btn danger" data-i="${i}">Remove</button></div>`).join(""):`<p class="note">No teams yet. Add one for each group on the course.</p>`;
+  d.teams.forEach((t,i)=>{$("tn"+i).oninput=e=>t.name=e.target.value;$("tp"+i).oninput=e=>t.players=e.target.value;$("tr"+i).oninput=e=>t.prediction=e.target.value===""?null:+e.target.value});
   $("teamList").querySelectorAll("button").forEach(b=>b.onclick=()=>{d.teams.splice(+b.dataset.i,1);renderSetup()});
 }
 function parTot(){const d=st.draft;$("parTotal").textContent=`Total par ${d.pars.slice(0,d.holes).reduce((a,b)=>a+b,0)}`}
@@ -822,7 +861,7 @@ $("cfName").oninput=e=>st.draft.name=e.target.value;$("cfCourse").oninput=e=>st.
 $("cfHoles").onchange=e=>{st.draft.holes=+e.target.value;renderSetup()};
 $("addTeam").onclick=()=>{st.draft.teams.push({id:"t"+Math.random().toString(36).slice(2,8),name:`Team ${st.draft.teams.length+1}`,players:""});renderSetup();const i=st.draft.teams.length-1;$("tn"+i).focus();$("tn"+i).select()};
 $("cfSave").onclick=async()=>{
-  const d=st.draft,teams=d.teams.filter(t=>t.name.trim()).map(t=>({id:t.id,name:t.name.trim(),players:(t.players||"").trim()}));
+  const d=st.draft,teams=d.teams.filter(t=>t.name.trim()).map(t=>({id:t.id,name:t.name.trim(),players:(t.players||"").trim(),prediction:t.prediction==null||t.prediction===""||isNaN(t.prediction)?null:+t.prediction}));
   const out={name:d.name.trim()||"Swing and Swig",course:d.course.trim(),date:d.date,holes:d.holes,pars:d.pars.slice(0,d.holes),teams};
   $("cfSave").disabled=true;$("cfStatus").textContent="Saving…";
   try{await API.call("PUT","config",out);await refresh();loadDraft();$("cfStatus").textContent="Setup saved. Everyone sees it now."}
@@ -830,7 +869,7 @@ $("cfSave").onclick=async()=>{
   $("cfSave").disabled=false;
 };
 
-function renderAll(){renderHeader();renderTeamSel();renderRoster();renderBoard();renderFeed();if(!$("view-card").hidden)renderCard();if(st.isChair){renderAdjList();$("lockChk").checked=!!cfg().locked}}
+function renderAll(){renderHeader();renderTeamSel();renderRoster();renderBoard();renderFeed();if(!$("view-card").hidden)renderCard();if(st.isChair){renderAdjList();$("lockChk").checked=!!cfg().locked;$("predChk").checked=!!cfg().predictionRule}}
 
 /* ---------- sync (polls the server every few seconds) ---------- */
 let pending=0,writeSeq=0,lastRaw="",firstCfg=true,timer=null,inflight=null;
