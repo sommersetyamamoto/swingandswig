@@ -97,6 +97,8 @@ function cleanConfig(b, cur) {
       id: /^[A-Za-z0-9_-]{1,24}$/.test(t?.id) ? t.id : "t" + newId().slice(0, 8),
       name: str(t?.name, 40),
       players: str(t?.players, 120),
+      // Holes with a team-specific rule (highlighted on the scorecard). Left out = use the app's built-in list.
+      ...(Array.isArray(t?.ruleHoles) ? { ruleHoles: [...new Set(t.ruleHoles.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= holes))].sort((x, y) => x - y) } : {}),
       prediction: t?.prediction === "" || t?.prediction == null || !Number.isFinite(+t.prediction) ? null : Math.max(0, Math.min(200, Math.round(+t.prediction))),
     }))
     .filter((t) => t.name && !seen.has(t.id) && seen.add(t.id));

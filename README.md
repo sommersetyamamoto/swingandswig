@@ -41,6 +41,10 @@ Then open http://localhost:8888 and use chair password `1234`. Local data is kep
 - Files live in the same Netlify Blobs store as everything else. Deleting a message deletes its photo or video too. The chat keeps the newest 300 messages and removes older files with them.
 - Every view of a video streams through the site's function, so lots of video counts against your Netlify bandwidth and function usage.
 
+## Team rule holes
+
+Each team has a few holes with a team-specific rule. Those holes get a ★ and a tint on that team's scorecard, and the hole screen says "★ Team rule on this hole". The rule text itself isn't shown anywhere. The 5th Annual teams' holes are built in and matched by team name. The chair can change them per team in **Chair → Event setup** (the ★ Rule holes box, for example `4, 12, 16`).
+
 ## Prediction rule
 
 Each team predicts its Stableford points before the round. The chair enters predictions in **Chair → Event setup** (the Prediction box next to each team). Players can't see them until the rule is turned on.

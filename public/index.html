@@ -129,6 +129,9 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .card td.h{cursor:pointer}
 .card td.cur{outline:2px solid var(--flag);outline-offset:-2px}
 .card .sub{font-weight:700;background:var(--bg)}
+.card td.rule{background:color-mix(in srgb,var(--green) 16%,var(--board))}
+.card td.rule b::after{content:"★";font-size:10px;vertical-align:super;margin-left:1px;color:var(--green)}
+.ruletag{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--green) 16%,var(--board));color:var(--fg)}
 .card .ptsrow td{font-weight:700;color:var(--green)}
 :root[data-theme="dark"] .card .ptsrow td{color:var(--flag)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .card .ptsrow td{color:var(--flag)}}
@@ -142,9 +145,10 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .pars label{display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--muted);gap:2px}
 .pars input{width:100%;text-align:center;padding:6px 2px}
 @media (max-width:520px){.pars{grid-template-columns:repeat(6,minmax(0,1fr))}}
-.teamrow{display:grid;grid-template-columns:1fr 1.4fr 84px auto;gap:8px;align-items:center}
+.teamrow{display:grid;grid-template-columns:1fr 1.4fr 84px 110px auto;gap:8px;align-items:center}
+.teamrow .rh{width:100%}
 .teamrow .pr{width:100%;text-align:center}
-@media (max-width:520px){.teamrow{grid-template-columns:1fr 72px auto}.teamrow .pl{grid-column:1/-1;order:3}}
+@media (max-width:520px){.teamrow{grid-template-columns:1fr 72px auto;padding-bottom:10px;border-bottom:1px solid var(--line)}.teamrow .pl{grid-column:1/3;order:3}.teamrow .rh{grid-column:3/4;order:4;width:96px}}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{font:500 13px var(--body);border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:999px;padding:5px 11px;cursor:pointer}
 .stepper{display:flex;align-items:center;gap:6px}
@@ -174,7 +178,7 @@ nav button .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:
 .sm-only{display:none}
 @media (max-width:520px){.sm-only{display:block}}
 .predline{margin:0 0 8px;font-size:14px;text-align:left}
-.teamhead{display:grid;grid-template-columns:1fr 1.4fr 84px auto;gap:8px;font-size:12px;color:var(--muted)}
+.teamhead{display:grid;grid-template-columns:1fr 1.4fr 84px 110px auto;gap:8px;font-size:12px;color:var(--muted)}
 .teamhead span:last-child{visibility:hidden}
 @media (max-width:520px){.teamhead{display:none}}
 .choice{display:flex;flex-direction:column;gap:6px}
@@ -267,6 +271,7 @@ footer a{color:inherit}
         <div style="text-align:center">
           <div class="big num" id="hNum">1<small id="hPar">PAR 4</small></div>
           <div class="status" id="hPts">No score yet</div>
+          <div class="ruletag" id="hRule" hidden>★ Team rule on this hole</div>
         </div>
         <button class="arrow" id="nextH" aria-label="Next hole">›</button>
       </div>
@@ -276,7 +281,7 @@ footer a{color:inherit}
     <div class="panel">
       <div class="sumline" id="sumline"></div>
       <div class="card" id="cardTable"></div>
-      <p class="note">Tap any hole on the card to change it. Scores save automatically and show on the leaderboard within seconds.</p>
+      <p class="note">Tap any hole on the card to change it. Scores save automatically and show on the leaderboard within seconds. ★ marks a hole with one of your team's special rules.</p>
     </div>
   </section>
 
@@ -364,8 +369,8 @@ footer a{color:inherit}
       <div class="pars" id="parGrid"></div>
       <div class="note num" id="parTotal"></div>
       <h3>Teams</h3>
-      <p class="note">Prediction is the Stableford points each team predicts. Players can't see predictions until you turn on the prediction rule.</p>
-      <div class="teamhead"><span>Team</span><span>Players</span><span style="text-align:center">Prediction</span><span>Remove</span></div>
+      <p class="note">Prediction is the Stableford points each team predicts. Players can't see predictions until you post final results. ★ Rule holes (like 4, 12, 16) are highlighted on that team's scorecard.</p>
+      <div class="teamhead"><span>Team</span><span>Players</span><span style="text-align:center">Prediction</span><span>★ Rule holes</span><span>Remove</span></div>
       <div id="teamList" style="display:flex;flex-direction:column;gap:8px"></div>
       <div class="row"><button class="btn" id="addTeam">Add team</button></div>
       <div class="row" style="justify-content:flex-end"><span class="status" id="cfStatus"></span><button class="btn primary" id="cfSave">Save setup</button></div>
@@ -737,12 +742,22 @@ function renderTeamSel(){
   if(keep&&teams.find(t=>t.id===keep))$("adjTeam").value=keep;
 }
 $("teamSel").onchange=e=>{st.team=e.target.value;ls.set("ss-team",st.team);st.hole=firstOpen();renderCard()};
+/* Holes with a team-specific rule get a ★ on that team's scorecard (the rule text itself isn't shown).
+   Built-in for the 5th Annual teams, matched by name; the chair can change them in Event setup. */
+const RULE_HOLES={makeashottakeashot:[4,12,16],blindsquirrel:[4,8,12],bosslevel:[5,10,12],dontgetfuttless:[6,14,17],
+  howmanystrokesdoweget:[2,11,12],makemineadouble:[5,10],responsibleparty:[4,14,16],overunderwhencherylgoestosleep:[8,17],
+  ruleswhatrules:[4,13,16],sorrycori:[7,9,12],teamherco:[4,10,16],utrdeadly:[5,15,17]};
+const nkey=s=>String(s||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g,"");
+function ruleHoles(team){if(!team)return[];if(Array.isArray(team.ruleHoles))return team.ruleHoles;return RULE_HOLES[nkey(team.name)]||[]}
+function parseHoles(v,max){return [...new Set(String(v||"").split(/[^0-9]+/).filter(Boolean).map(Number).filter(n=>n>=1&&n<=max))].sort((a,b)=>a-b)}
 function firstOpen(){const h=teamHoles(st.team),n=pars().length;for(let i=0;i<n;i++)if(h[i+1]==null)return i;return 0}
 function editable(){return st.ready&&!!st.team&&(!cfg().locked||st.isChair)}
 function renderCard(){
   const p=pars();if(st.hole>=p.length)st.hole=0;
   const par=p[st.hole],h=teamHoles(st.team),cur=h[st.hole+1];
   $("hNum").innerHTML=`${st.hole+1}<small>PAR ${par}</small>`;
+  const rh=new Set(ruleHoles((cfg().teams||[]).find(t=>t.id===st.team)));
+  $("hRule").hidden=!rh.has(st.hole+1);
   $("hPts").textContent=cur==null?"No score yet":`${cur==="P"?"Picked up":cur+" · "+label(cur,par)} · ${pts(cur,par)} pt${pts(cur,par)===1?"":"s"}`;
   $("lockMsg").hidden=!(cfg().locked&&!st.isChair);
   const can=editable();
@@ -755,8 +770,8 @@ function renderCard(){
   let html="";const c=teamCalc(st.team);
   half.forEach(([a,z],k)=>{
     let r1="<tr><th>Hole</th>",r2="<tr><th>Par</th>",r3="<tr><th>Score</th>",r4='<tr class="ptsrow"><th>Pts</th>';let sp=0,sP=0;
-    for(let i=a;i<z;i++){const s=h[i+1],q=pts(s,p[i]);sp+=p[i];sP+=q||0;const cls=`h${i===st.hole?" cur":""}`;
-      r1+=`<td class="${cls}" data-i="${i}"><b>${i+1}</b></td>`;r2+=`<td>${p[i]}</td>`;r3+=`<td class="${cls}" data-i="${i}">${s==null?"":s==="P"?"X":s}</td>`;r4+=`<td class="${cls}" data-i="${i}">${s==null?"":q}</td>`}
+    for(let i=a;i<z;i++){const s=h[i+1],q=pts(s,p[i]);sp+=p[i];sP+=q||0;const cls=`h${i===st.hole?" cur":""}${rh.has(i+1)?" rule":""}`;
+      r1+=`<td class="${cls}" data-i="${i}"${rh.has(i+1)?' title="Team rule on this hole"':""}><b>${i+1}</b></td>`;r2+=`<td>${p[i]}</td>`;r3+=`<td class="${cls}" data-i="${i}">${s==null?"":s==="P"?"X":s}</td>`;r4+=`<td class="${cls}" data-i="${i}">${s==null?"":q}</td>`}
     const lab=p.length>9?(k?"In":"Out"):"Tot";
     r1+=`<td class="sub">${lab}</td>`;r2+=`<td class="sub">${sp}</td>`;r3+=`<td class="sub"></td>`;r4+=`<td class="sub">${sP}</td>`;
     html+=`<table style="margin-bottom:8px">${r1}</tr>${r2}</tr>${r3}</tr>${r4}</tr></table>`;
@@ -879,15 +894,15 @@ $("lockChk").onchange=async e=>{
 };
 
 /* ---------- chair: setup ---------- */
-function loadDraft(){const c=cfg();st.draft={name:c.name||"Swing and Swig",course:c.course??DEFAULT_COURSE,date:c.date||"",holes:c.holes||18,pars:(c.pars||DEFAULT_PARS).concat(DEFAULT_PARS.slice((c.pars||DEFAULT_PARS).length)).slice(0,18),teams:(c.teams||[]).map(t=>({...t}))};renderSetup()}
+function loadDraft(){const c=cfg();st.draft={name:c.name||"Swing and Swig",course:c.course??DEFAULT_COURSE,date:c.date||"",holes:c.holes||18,pars:(c.pars||DEFAULT_PARS).concat(DEFAULT_PARS.slice((c.pars||DEFAULT_PARS).length)).slice(0,18),teams:(c.teams||[]).map(t=>({...t,rh:ruleHoles(t).join(", ")}))};renderSetup()}
 function renderSetup(){
   const d=st.draft;$("cfName").value=d.name;$("cfCourse").value=d.course;$("cfDate").value=d.date;$("cfHoles").value=String(d.holes);
   let g="";for(let i=0;i<d.holes;i++)g+=`<label>${i+1}<input type="number" min="3" max="6" id="par${i}" value="${d.pars[i]}" inputmode="numeric"></label>`;
   $("parGrid").innerHTML=g;
   $("parGrid").querySelectorAll("input").forEach((inp,i)=>inp.oninput=()=>{d.pars[i]=Math.max(3,Math.min(6,+inp.value||4));parTot()});
   parTot();
-  $("teamList").innerHTML=d.teams.length?d.teams.map((t,i)=>`<div class="teamrow"><input id="tn${i}" value="${esc(t.name)}" placeholder="Team name" aria-label="Team name"><input class="pl" id="tp${i}" value="${esc(t.players||"")}" placeholder="Players (optional)" aria-label="Players"><input class="pr" id="tr${i}" type="number" min="0" max="200" inputmode="numeric" value="${t.prediction??""}" placeholder="Pred." aria-label="Prediction for ${esc(t.name)}"><button class="btn danger" data-i="${i}">Remove</button></div>`).join(""):`<p class="note">No teams yet. Add one for each group on the course.</p>`;
-  d.teams.forEach((t,i)=>{$("tn"+i).oninput=e=>t.name=e.target.value;$("tp"+i).oninput=e=>t.players=e.target.value;$("tr"+i).oninput=e=>t.prediction=e.target.value===""?null:+e.target.value});
+  $("teamList").innerHTML=d.teams.length?d.teams.map((t,i)=>`<div class="teamrow"><input id="tn${i}" value="${esc(t.name)}" placeholder="Team name" aria-label="Team name"><input class="pl" id="tp${i}" value="${esc(t.players||"")}" placeholder="Players (optional)" aria-label="Players"><input class="pr" id="tr${i}" type="number" min="0" max="200" inputmode="numeric" value="${t.prediction??""}" placeholder="Pred." aria-label="Prediction for ${esc(t.name)}"><input class="rh" id="trh${i}" value="${esc(t.rh??"")}" placeholder="★ holes" inputmode="numeric" aria-label="Rule holes for ${esc(t.name)}"><button class="btn danger" data-i="${i}">Remove</button></div>`).join(""):`<p class="note">No teams yet. Add one for each group on the course.</p>`;
+  d.teams.forEach((t,i)=>{$("tn"+i).oninput=e=>t.name=e.target.value;$("tp"+i).oninput=e=>t.players=e.target.value;$("tr"+i).oninput=e=>t.prediction=e.target.value===""?null:+e.target.value;$("trh"+i).oninput=e=>t.rh=e.target.value});
   $("teamList").querySelectorAll("button").forEach(b=>b.onclick=()=>{d.teams.splice(+b.dataset.i,1);renderSetup()});
 }
 function parTot(){const d=st.draft;$("parTotal").textContent=`Total par ${d.pars.slice(0,d.holes).reduce((a,b)=>a+b,0)}`}
@@ -895,7 +910,7 @@ $("cfName").oninput=e=>st.draft.name=e.target.value;$("cfCourse").oninput=e=>st.
 $("cfHoles").onchange=e=>{st.draft.holes=+e.target.value;renderSetup()};
 $("addTeam").onclick=()=>{st.draft.teams.push({id:"t"+Math.random().toString(36).slice(2,8),name:`Team ${st.draft.teams.length+1}`,players:""});renderSetup();const i=st.draft.teams.length-1;$("tn"+i).focus();$("tn"+i).select()};
 $("cfSave").onclick=async()=>{
-  const d=st.draft,teams=d.teams.filter(t=>t.name.trim()).map(t=>({id:t.id,name:t.name.trim(),players:(t.players||"").trim(),prediction:t.prediction==null||t.prediction===""||isNaN(t.prediction)?null:+t.prediction}));
+  const d=st.draft,teams=d.teams.filter(t=>t.name.trim()).map(t=>({id:t.id,name:t.name.trim(),players:(t.players||"").trim(),prediction:t.prediction==null||t.prediction===""||isNaN(t.prediction)?null:+t.prediction,ruleHoles:t.rh===undefined?undefined:parseHoles(t.rh,d.holes)}));  // untouched new team: use the built-in list
   const out={name:d.name.trim()||"Swing and Swig",course:d.course.trim(),date:d.date,holes:d.holes,pars:d.pars.slice(0,d.holes),teams};
   $("cfSave").disabled=true;$("cfStatus").textContent="Saving…";
   try{await API.call("PUT","config",out);await refresh();loadDraft();$("cfStatus").textContent="Setup saved. Everyone sees it now."}
