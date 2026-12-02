@@ -847,13 +847,17 @@ function renderFinal(){
       <div class="row"><button class="btn" id="finalUndo">Undo final results</button></div>`;
     $("finalUndo").onclick=()=>setFinal(false);return;
   }
-  const unfinished=teams.filter(t=>teamCalc(t.id).thru<n).map(t=>`${t.name} (${teamCalc(t.id).thru} of ${n})`);
-  const noPred=teams.filter(t=>t.prediction==null||t.prediction==="").map(t=>t.name);
+  // A team with no scores and no prediction (e.g. the drink cart) isn't playing: rulings only, nothing to warn about.
+  const hasPred=t=>!(t.prediction==null||t.prediction===""),idle=t=>!hasPred(t)&&teamCalc(t.id).thru===0;
+  const unfinished=teams.filter(t=>!idle(t)&&teamCalc(t.id).thru<n).map(t=>`${t.name} (${teamCalc(t.id).thru} of ${n})`);
+  const noPred=teams.filter(t=>!idle(t)&&!hasPred(t)).map(t=>t.name);
+  const notPlaying=teams.filter(idle).map(t=>t.name);
   const warn=[unfinished.length?`<li><b>Not finished:</b> ${esc(unfinished.join(", "))}. Their missing holes count as 0 points.</li>`:"",
     noPred.length?`<li><b>No prediction:</b> ${esc(noPred.join(", "))}. Their scores won't change.</li>`:""].join("");
+  const idleNote=notPlaying.length?`<p class="note">Not playing (no scores, no prediction): ${esc(notPlaying.join(", "))}. Left as is: rulings only.</p>`:"";
   body.innerHTML=finalConfirm
     ?`<p class="note">This locks scorecards, applies the prediction rule to every team, and announces the final results in chat and by notification.</p>
-      ${warn?`<ul class="steps">${warn}</ul>`:`<p class="note">✓ Every team has finished and has a prediction.</p>`}
+      ${warn?`<ul class="steps">${warn}</ul>`:`<p class="note">✓ Every playing team has finished and has a prediction.</p>`}${idleNote}
       <div class="row"><button class="btn flag" id="finalGo">Yes, post final results</button><button class="btn" id="finalCancel">Cancel</button></div>`
     :`<p class="note">When the round is over, tap once to lock scorecards and apply the prediction rule: predicted higher than the team scored, minus the difference; predicted lower, plus the difference. Rulings are added after that.</p>
       <div class="row"><button class="btn flag" id="finalStart">🏁 Post final results</button></div>`;
