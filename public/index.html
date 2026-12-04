@@ -160,6 +160,23 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .tag{font-size:11px;text-transform:uppercase;letter-spacing:.08em;padding:2px 6px;border-radius:3px;background:var(--chip);color:var(--muted)}
 .tag.hid{background:var(--flag);color:var(--flag-ink)}
 .check{display:flex;align-items:center;gap:8px;font-size:14px}
+/* Rules */
+.rules ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;line-height:1.45}
+.rblock{display:flex;flex-direction:column;gap:10px}
+.pts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pts span{display:flex;align-items:center;gap:6px;background:var(--chip);border-radius:4px;padding:4px 10px;font-size:14px}
+.pts b{font:800 18px var(--display);color:var(--green)}
+.star{color:var(--flag)}
+.tr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.tr{border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.tr.mine{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
+.tr h4{font:700 17px var(--display);text-transform:uppercase;letter-spacing:.04em;margin:0;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tr .pl{font-size:13px;color:var(--muted);margin-top:-4px}
+.tr ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.tr li{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:start;line-height:1.4}
+.hole{font:700 13px var(--display);letter-spacing:.04em;text-transform:uppercase;text-align:center;background:var(--chip);border-radius:4px;padding:3px 4px;white-space:nowrap}
+.hole.n{background:var(--green);color:var(--green-ink)}
+@media (max-width:520px){nav{gap:0;overflow-x:auto;scrollbar-width:none}nav button{padding:10px 9px;font-size:14px;letter-spacing:.04em;flex:none}}
 /* Chat */
 nav button .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--head-accent);color:#0b1620;font:700 12px var(--body);letter-spacing:0;line-height:18px;text-align:center}
 .chatlog{display:flex;flex-direction:column;gap:12px;max-height:60vh;overflow-y:auto;padding-right:4px}
@@ -235,6 +252,7 @@ footer a{color:inherit}
       <button role="tab" id="tab-board" data-view="board" aria-selected="true">Leaderboard</button>
       <button role="tab" id="tab-card" data-view="card" aria-selected="false">Scorecard</button>
       <button role="tab" id="tab-chat" data-view="chat" aria-selected="false">Chat<span class="badge" id="chatBadge" hidden></span></button>
+      <button role="tab" id="tab-rules" data-view="rules" aria-selected="false">Rules</button>
       <button role="tab" id="tab-chair" data-view="chair" aria-selected="false" hidden>Chair</button>
     </nav>
   </div>
@@ -282,6 +300,36 @@ footer a{color:inherit}
       <div class="sumline" id="sumline"></div>
       <div class="card" id="cardTable"></div>
       <p class="note">Tap any hole on the card to change it. Scores save automatically and show on the leaderboard within seconds. ★ marks a hole with one of your team's special rules.</p>
+    </div>
+  </section>
+
+  <!-- RULES -->
+  <section class="wrap" id="view-rules" hidden>
+    <div class="panel rules">
+      <h2>Rules for every team</h2>
+      <div class="rblock">
+        <h3>Official rules</h3>
+        <ul>
+          <li><b>Two-player scramble.</b> Both players hit from the same spot, tee to green, and the team plays its next shot from the best ball.</li>
+          <li><b>Stableford scoring.</b> Points per hole:
+            <div class="pts"><span><b>4</b>Eagle</span><span><b>3</b>Birdie</span><span><b>2</b>Par</span><span><b>1</b>Bogey</span><span><b>0</b>Double bogey</span></div></li>
+          <li><b>Double bogey max.</b> Once you make double bogey (or are putting for double bogey), pick up and mark a double bogey.</li>
+          <li><b>Two putt max.</b> Each player putts, and if both miss, pick up and add one more stroke. If your team is putting for par and both players miss, pick up and card a bogey.</li>
+        </ul>
+      </div>
+      <div class="rblock">
+        <h3>Tournament wildcard rules</h3>
+        <ul>
+          <li><b>Drive swap.</b> Each team may swap its drive for the other team's drive one time in the round. The other team must play from the other team's ball.</li>
+          <li><b>Mulligans.</b> Each player gets 1 mulligan, one and only one.</li>
+          <li><b>Opposite tees.</b> Each team may pick one hole where the other team must play from the opposite tee boxes (men play from the women's tee, and women from the men's).</li>
+        </ul>
+      </div>
+    </div>
+    <div class="panel rules">
+      <h2>Team specific rules</h2>
+      <p class="note">Each team has its own rules on certain holes. Those holes have a <span class="star">★</span> on your scorecard.</p>
+      <div class="tr-list" id="teamRules"></div>
     </div>
   </section>
 
@@ -436,14 +484,15 @@ const sgn=n=>n>0?"+"+n:n<0?"−"+Math.abs(n):"0";
 function show(v){
   st.view=v;
   if(v==="chair")$("tab-chair").hidden=false;
-  ["board","card","chat","chair"].forEach(n=>{$("view-"+n).hidden=n!==v;$("tab-"+n).setAttribute("aria-selected",n===v)});
+  ["board","card","rules","chat","chair"].forEach(n=>{$("view-"+n).hidden=n!==v;$("tab-"+n).setAttribute("aria-selected",n===v)});
   if(v==="card")renderCard();
   if(v==="chat"){chat.unread=0;$("chatBadge").hidden=true;renderChat(true)}
   if(v==="chair")renderChairGate();
+  if(v==="rules")renderRules();
   if(location.hash.slice(1)!==v)history.replaceState(null,"","#"+v);
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.view));
-window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["board","card","chat","chair"].includes(h)&&h!==st.view)show(h)});
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["board","card","rules","chat","chair"].includes(h)&&h!==st.view)show(h)});
 
 /* ---------- chat ---------- */
 const REACTS=[["up","👍"],["lol","😂"],["fire","🔥"],["flag","⛳"],["beer","🍺"],["clap","👏"]];
@@ -749,6 +798,29 @@ const RULE_HOLES={makeashottakeashot:[4,12,16],blindsquirrel:[4,8,12],bosslevel:
   ruleswhatrules:[4,13,16],sorrycori:[7,9,12],teamherco:[4,10,16],utrdeadly:[5,15,17]};
 const nkey=s=>String(s||"").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g,"");
 function ruleHoles(team){if(!team)return[];if(Array.isArray(team.ruleHoles))return team.ruleHoles;return RULE_HOLES[nkey(team.name)]||[]}
+/* Team-specific rules from the 2026 rules sheet. h = hole (null = applies to a stretch of holes). */
+const TEAM_RULES=[
+  ["Make a shot-take a shot",[[4,"Mel, keep your driver in your bag. Only Darian hits off the tee."],[12,"Darian no need hit his driver. Only Mel hits off the tee."],[16,"If any ball goes OB, card a double bogey."]]],
+  ["Blind Squirrel",[[4,"Lance no need hit! Only Donna hits off the tee."],[8,"Donna, take a break. Only Lance hits off the tee."],[12,"If both balls land in the fairway off the tee, play from the best ball lying zero."]]],
+  ["Boss Level",[[5,"Dre, rest both of your drivers! Only Garret hits off the tee."],[10,"Garret is probably in the restroom anyway. Only Dre hits off the tee."],[12,"You may improve your lie on any ball by moving 10 steps in any direction."]]],
+  ["Don't get futtless",[[6,"Curtis, try not to watch. Only Matt hits off the tee."],[14,"Neither player may use a driver on this hole."],[17,"Like it was going to matter. Only Curtis hits off the tee."]]],
+  ["How many strokes do we get?",[[2,"Save your energy, Dennis. Only Yuliya hits off the tee."],[11,"Take a break, Yuliya. Only Dennis hits off the tee."],[12,"No need putt! Whatever strokes you have when your ball reaches the green, use that as your score for the hole."]]],
+  ["Make mine a double",[[5,"It's a really long way. Only Darrel hits off the tee."],[10,"Play the women's advantage. Only Adrienne hits off the tee."],["Back 9","If you go back-to-back bogeys, card the second bogey as a double bogey."]]],
+  ["Responsible Party",[[4,"Best women's advantage on the course. Only Olivia hits off the tee (but she can take as many mulligans as she wants!)."],[14,"Par is the worst score you can get on this hole."],[16,"Gotta believe! Only Gregg hits off the tee."]]],
+  ["Over/Under when Cheryl goes to sleep",[[8,"Best to hit that low burner. Only Rod hits off the tee."],[17,"Wake her up. Only Cheryl hits off the tee."],["Back 9","Your first par on the back nine is worth 3 points. Card a birdie."]]],
+  ["Rules, what rules?",[[4,"Karen's advantage on this hole is unfair. Only Craig hits off the tee."],[13,"Maybe a second hole in one? Only Karen hits off the tee."],[16,"Neither player can use a putter."]]],
+  ["Sorry, Cori",[[7,"If your shot goes OB, play a lateral with no penalty."],[9,"Maui rules. Only Wes hits off the tee."],[12,"Cori is sufficiently warmed up. Only Cori hits off the tee."]]],
+  ["Team HERCO",[[4,"Darcy's best chance to contribute. Only Darcy hits off the tee."],[10,"Straight up the middle. Only Travic hits off the tee."],[16,"If both drives land on the green, give yourself a birdie without putting."]]],
+  ["UTR Deadly",[[5,"Give Jeanine a break. Only Ron hits off the tee."],[15,"Take the women's advantage (again). Only Jeanine hits off the tee."],[17,"Give yourself a par if you don't get a birdie or better."]]],
+];
+function renderRules(){
+  const teams=cfg().teams||[],byKey=new Map(teams.map(t=>[nkey(t.name),t]));
+  const cards=TEAM_RULES.map(([name,rules])=>{const t=byKey.get(nkey(name));return{name:t?t.name:name,players:t?t.players:"",mine:!!t&&t.id===st.team,rules}});
+  cards.sort((a,b)=>b.mine-a.mine); // your team first
+  $("teamRules").innerHTML=cards.map(c=>`<div class="tr${c.mine?" mine":""}">
+    <h4>${esc(c.name)}${c.mine?`<span class="tag">Your team</span>`:""}</h4>${c.players?`<div class="pl">${esc(c.players)}</div>`:""}
+    <ol>${c.rules.map(([h,txt])=>`<li><span class="hole${typeof h==="number"?" n":""}">${typeof h==="number"?"Hole "+h:esc(h)}</span><span>${esc(txt)}</span></li>`).join("")}</ol></div>`).join("");
+}
 function parseHoles(v,max){return [...new Set(String(v||"").split(/[^0-9]+/).filter(Boolean).map(Number).filter(n=>n>=1&&n<=max))].sort((a,b)=>a-b)}
 function firstOpen(){const h=teamHoles(st.team),n=pars().length;for(let i=0;i<n;i++)if(h[i+1]==null)return i;return 0}
 function editable(){return st.ready&&!!st.team&&(!cfg().locked||st.isChair)}
@@ -918,7 +990,7 @@ $("cfSave").onclick=async()=>{
   $("cfSave").disabled=false;
 };
 
-function renderAll(){renderHeader();renderTeamSel();renderRoster();renderBoard();renderFeed();if(!$("view-card").hidden)renderCard();if(st.isChair){renderAdjList();$("lockChk").checked=!!cfg().locked;renderFinal()}}
+function renderAll(){renderHeader();renderTeamSel();renderRoster();renderBoard();renderFeed();if(!$("view-card").hidden)renderCard();if(!$("view-rules").hidden)renderRules();if(st.isChair){renderAdjList();$("lockChk").checked=!!cfg().locked;renderFinal()}}
 
 /* ---------- sync (polls the server every few seconds) ---------- */
 let pending=0,writeSeq=0,lastRaw="",firstCfg=true,timer=null,inflight=null;
@@ -1041,7 +1113,7 @@ $("pushPlugLink").onclick=e=>{e.preventDefault();show("chat");setTimeout(()=>$("
 /* ---------- boot ---------- */
 renderAll();loadDraft();renderName();renderChairGate();
 $("tab-chair").hidden=!API.pin;
-const h=(location.hash||"").slice(1);if(["board","card","chat","chair"].includes(h))show(h);
+const h=(location.hash||"").slice(1);if(["board","card","rules","chat","chair"].includes(h))show(h);
 refresh();schedule();initPush();
 })();
 </script>
