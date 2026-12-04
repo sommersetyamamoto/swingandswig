@@ -176,7 +176,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .tr li{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:start;line-height:1.4}
 .hole{font:700 13px var(--display);letter-spacing:.04em;text-transform:uppercase;text-align:center;background:var(--chip);border-radius:4px;padding:3px 4px;white-space:nowrap}
 .hole.n{background:var(--green);color:var(--green-ink)}
-@media (max-width:520px){nav{gap:0;overflow-x:auto;scrollbar-width:none}nav button{padding:10px 9px;font-size:14px;letter-spacing:.04em;flex:none}}
+@media (max-width:520px){nav{gap:0;overflow-x:auto;scrollbar-width:none;justify-content:space-between}nav button{padding:10px 6px;font-size:14px;letter-spacing:.03em;flex:none}}
+@media (max-width:359px){nav button{padding:10px 4px;font-size:12.5px;letter-spacing:.02em}}
 .meet{background:var(--chip);border-left:4px solid var(--green);border-radius:4px;padding:10px 12px;line-height:1.45}
 .groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
 .grp{border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center}
@@ -261,6 +262,7 @@ footer a{color:inherit}
       <button role="tab" id="tab-board" data-view="board" aria-selected="true">Leaderboard</button>
       <button role="tab" id="tab-card" data-view="card" aria-selected="false">Scorecard</button>
       <button role="tab" id="tab-chat" data-view="chat" aria-selected="false">Chat<span class="badge" id="chatBadge" hidden></span></button>
+      <button role="tab" id="tab-groups" data-view="groups" aria-selected="false">Groups</button>
       <button role="tab" id="tab-rules" data-view="rules" aria-selected="false">Rules</button>
       <button role="tab" id="tab-chair" data-view="chair" aria-selected="false" hidden>Chair</button>
     </nav>
@@ -312,13 +314,17 @@ footer a{color:inherit}
     </div>
   </section>
 
-  <!-- RULES -->
-  <section class="wrap" id="view-rules" hidden>
+  <!-- GROUPS -->
+  <section class="wrap" id="view-groups" hidden>
     <div class="panel">
       <h2>Groups &amp; check-in</h2>
-      <div class="meet"><b>Meet in the Grille Room</b> (downstairs, same place as last year) when it opens at <b>7:45 am</b>.</div>
+      <div class="meet"><b>Meet in the Grille Room</b> (downstairs, same place as last year) when it opens at <b>7:45&nbsp;am</b>.</div>
       <div class="groups" id="groupList"></div>
     </div>
+  </section>
+
+  <!-- RULES -->
+  <section class="wrap" id="view-rules" hidden>
     <div class="panel rules">
       <h2>Rules for every team</h2>
       <div class="rblock">
@@ -498,15 +504,16 @@ const sgn=n=>n>0?"+"+n:n<0?"−"+Math.abs(n):"0";
 function show(v){
   st.view=v;
   if(v==="chair")$("tab-chair").hidden=false;
-  ["board","card","rules","chat","chair"].forEach(n=>{$("view-"+n).hidden=n!==v;$("tab-"+n).setAttribute("aria-selected",n===v)});
+  ["board","card","groups","rules","chat","chair"].forEach(n=>{$("view-"+n).hidden=n!==v;$("tab-"+n).setAttribute("aria-selected",n===v)});
   if(v==="card")renderCard();
   if(v==="chat"){chat.unread=0;$("chatBadge").hidden=true;renderChat(true)}
   if(v==="chair")renderChairGate();
   if(v==="rules")renderRules();
+  if(v==="groups")renderGroups();
   if(location.hash.slice(1)!==v)history.replaceState(null,"","#"+v);
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.view));
-window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["board","card","rules","chat","chair"].includes(h)&&h!==st.view)show(h)});
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["board","card","groups","rules","chat","chair"].includes(h)&&h!==st.view)show(h)});
 
 /* ---------- chat ---------- */
 const REACTS=[["up","👍"],["lol","😂"],["fire","🔥"],["flag","⛳"],["beer","🍺"],["clap","👏"]];
@@ -843,7 +850,6 @@ function renderGroups(){
     return `<div class="grp${me?" mine":""}"><div class="gn"><small>Group</small>${i+1}</div>${g.map(([pl,t])=>`<div class="pair${nkey(t)===mk?" me":""}"><b>${esc(pl)}</b><span>${esc(name(t))}</span></div>`).join("")}</div>`}).join("");
 }
 function renderRules(){
-  renderGroups();
   const teams=cfg().teams||[],byKey=new Map(teams.map(t=>[nkey(t.name),t]));
   const cards=TEAM_RULES.map(([name,rules])=>{const t=byKey.get(nkey(name));return{name:t?t.name:name,players:t?t.players:"",mine:!!t&&t.id===st.team,rules}});
   cards.sort((a,b)=>b.mine-a.mine); // your team first
@@ -1020,7 +1026,7 @@ $("cfSave").onclick=async()=>{
   $("cfSave").disabled=false;
 };
 
-function renderAll(){renderHeader();renderTeamSel();renderRoster();renderBoard();renderFeed();if(!$("view-card").hidden)renderCard();if(!$("view-rules").hidden)renderRules();if(st.isChair){renderAdjList();$("lockChk").checked=!!cfg().locked;renderFinal()}}
+function renderAll(){renderHeader();renderTeamSel();renderRoster();renderBoard();renderFeed();if(!$("view-card").hidden)renderCard();if(!$("view-rules").hidden)renderRules();if(!$("view-groups").hidden)renderGroups();if(st.isChair){renderAdjList();$("lockChk").checked=!!cfg().locked;renderFinal()}}
 
 /* ---------- sync (polls the server every few seconds) ---------- */
 let pending=0,writeSeq=0,lastRaw="",firstCfg=true,timer=null,inflight=null;
@@ -1143,7 +1149,7 @@ $("pushPlugLink").onclick=e=>{e.preventDefault();show("chat");setTimeout(()=>$("
 /* ---------- boot ---------- */
 renderAll();loadDraft();renderName();renderChairGate();
 $("tab-chair").hidden=!API.pin;
-const h=(location.hash||"").slice(1);if(["board","card","rules","chat","chair"].includes(h))show(h);
+const h=(location.hash||"").slice(1);if(["board","card","groups","rules","chat","chair"].includes(h))show(h);
 refresh();schedule();initPush();
 })();
 </script>
