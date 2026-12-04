@@ -177,6 +177,15 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .hole{font:700 13px var(--display);letter-spacing:.04em;text-transform:uppercase;text-align:center;background:var(--chip);border-radius:4px;padding:3px 4px;white-space:nowrap}
 .hole.n{background:var(--green);color:var(--green-ink)}
 @media (max-width:520px){nav{gap:0;overflow-x:auto;scrollbar-width:none}nav button{padding:10px 9px;font-size:14px;letter-spacing:.04em;flex:none}}
+.meet{background:var(--chip);border-left:4px solid var(--green);border-radius:4px;padding:10px 12px;line-height:1.45}
+.groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.grp{border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center}
+.grp.mine{border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
+.grp .gn{grid-row:1/3;font:800 30px var(--display);color:var(--green);text-align:center;min-width:44px;line-height:1}
+.grp .gn small{display:block;font:700 11px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.grp .pair{line-height:1.3;min-width:0}
+.grp .pair span{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.grp .pair.me b{color:var(--green)}
 /* Chat */
 nav button .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--head-accent);color:#0b1620;font:700 12px var(--body);letter-spacing:0;line-height:18px;text-align:center}
 .chatlog{display:flex;flex-direction:column;gap:12px;max-height:60vh;overflow-y:auto;padding-right:4px}
@@ -305,6 +314,11 @@ footer a{color:inherit}
 
   <!-- RULES -->
   <section class="wrap" id="view-rules" hidden>
+    <div class="panel">
+      <h2>Groups &amp; check-in</h2>
+      <div class="meet"><b>Meet in the Grille Room</b> (downstairs, same place as last year) when it opens at <b>7:45 am</b>.</div>
+      <div class="groups" id="groupList"></div>
+    </div>
     <div class="panel rules">
       <h2>Rules for every team</h2>
       <div class="rblock">
@@ -813,7 +827,23 @@ const TEAM_RULES=[
   ["Team HERCO",[[4,"Darcy's best chance to contribute. Only Darcy hits off the tee."],[10,"Straight up the middle. Only Travic hits off the tee."],[16,"If both drives land on the green, give yourself a birdie without putting."]]],
   ["UTR Deadly",[[5,"Give Jeanine a break. Only Ron hits off the tee."],[15,"Take the women's advantage (again). Only Jeanine hits off the tee."],[17,"Give yourself a par if you don't get a birdie or better."]]],
 ];
+/* Playing groups, in order. [players, team name] */
+const GROUPS=[
+  [["Greg Kodama & Olivia Torres","Responsible Party"],["Karen Sakamoto & Craig Shikuma","Rules, what rules?"]],
+  [["Jeanine Okubo & Ron Tran","UTR Deadly"],["Curtis Okazaki & Matt Castro","Don't get futtless"]],
+  [["Wes Lo & Cori Okabayashi","Sorry, Cori"],["Adrienne Shimonishi-Elkind & Darrel Hoke","Make mine a double"]],
+  [["Dre Kalili & Garrett Matsunami","Boss Level"],["Donna Takeda & Lance Wilhelm","Blind Squirrel"]],
+  [["Darian Chun & Mel Kim","Make a shot-take a shot"],["Rod Nagao & Cheryl Walthall","Over/Under when Cheryl goes to sleep"]],
+  [["Dennis Enomoto & Yulia Bentcheva","How many strokes do we get?"],["Darcy Endo-Omoto & Joana Markle","Team HERCO"]],
+];
+function renderGroups(){
+  const teams=cfg().teams||[],mine=teams.find(t=>t.id===st.team),mk=mine?nkey(mine.name):"";
+  const name=n=>{const t=teams.find(t=>nkey(t.name)===nkey(n));return t?t.name:n};
+  $("groupList").innerHTML=GROUPS.map((g,i)=>{const me=g.some(([,t])=>nkey(t)===mk);
+    return `<div class="grp${me?" mine":""}"><div class="gn"><small>Group</small>${i+1}</div>${g.map(([pl,t])=>`<div class="pair${nkey(t)===mk?" me":""}"><b>${esc(pl)}</b><span>${esc(name(t))}</span></div>`).join("")}</div>`}).join("");
+}
 function renderRules(){
+  renderGroups();
   const teams=cfg().teams||[],byKey=new Map(teams.map(t=>[nkey(t.name),t]));
   const cards=TEAM_RULES.map(([name,rules])=>{const t=byKey.get(nkey(name));return{name:t?t.name:name,players:t?t.players:"",mine:!!t&&t.id===st.team,rules}});
   cards.sort((a,b)=>b.mine-a.mine); // your team first
