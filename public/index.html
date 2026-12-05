@@ -95,6 +95,15 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .adj.p{color:var(--plus);font-weight:600}.adj.m{color:var(--minus);font-weight:600}
 .board tr.lead td.pos,.board tr.lead:hover td.pos{color:var(--flag-ink);background:var(--flag)}
 .detail td{background:var(--bg);padding:10px 12px}
+.board td.raw{font-weight:600}
+.wtag{display:inline-block;font:700 11px var(--body);letter-spacing:.04em;text-transform:uppercase;background:var(--flag);color:var(--flag-ink);border-radius:3px;padding:2px 6px;vertical-align:middle;white-space:nowrap}
+.final{background:var(--head);color:#fff;border-radius:6px;padding:18px 16px;display:flex;flex-direction:column;gap:12px;border-top:4px solid var(--head-accent)}
+.final h2{color:#fff;font-size:24px}.final p{margin:0;line-height:1.4}.final .note{color:#c9d3db}
+.wins{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.win{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.wl{font:700 13px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--head-accent)}
+.wn{font:800 36px var(--display);line-height:1}.wn small{font:600 14px var(--body);margin-left:4px;opacity:.75}
+.wteam b{display:block;font:700 19px var(--display);text-transform:uppercase;letter-spacing:.02em}.wteam span{font-size:13px;opacity:.8}
 .mini{overflow-x:auto;max-width:calc(100vw - 58px)}
 .mini table{border-collapse:collapse;font-size:13px;min-width:520px}
 .mini td,.mini th{border:1px solid var(--line);padding:4px 6px;text-align:center;font-variant-numeric:tabular-nums}
@@ -273,6 +282,7 @@ footer a{color:inherit}
   <!-- LEADERBOARD -->
   <section class="wrap" id="view-board">
     <div id="offline" class="panel" hidden><p class="note">Can't reach the scoreboard right now. It will reconnect on its own.</p></div>
+    <div class="final" id="finalBanner" hidden></div>
     <div class="board" id="boardWrap">
       <table>
         <thead id="boardHead"><tr><th class="pos">Pos</th><th class="l">Team</th><th>Thru</th><th class="hide-sm">Pts</th><th>Adj</th><th>Total</th></tr></thead>
@@ -754,10 +764,24 @@ function renderBoard(){
   if(!teams.length){body.innerHTML=`<tr><td colspan="6" class="empty">No teams yet. The tournament chair adds teams in the Chair tab, then they appear here.</td></tr>`;return}
   const rows=teams.map(t=>({t,...teamCalc(t.id)})).sort((a,b)=>b.total-a.total||b.base-a.base||a.t.name.localeCompare(b.t.name));
   const n=pars().length,R=!!cfg().predictionRule,cols=R?7:6;
-  const head=R?`<tr><th class="pos">Pos</th><th class="l">Team</th><th class="hide-sm">Gross</th><th class="hide-sm">Pred</th><th>+/−</th><th>Adj</th><th>Total</th></tr>`
+  const head=R?`<tr><th class="pos">Pos</th><th class="l">Team</th><th>Raw</th><th class="hide-sm">Pred</th><th>+/−</th><th>Adj</th><th>Total</th></tr>`
     :`<tr><th class="pos">Pos</th><th class="l">Team</th><th>Thru</th><th class="hide-sm">Pts</th><th>Adj</th><th>Total</th></tr>`;
   if($("boardHead").innerHTML!==head)$("boardHead").innerHTML=head;
   $("predLegend").hidden=!R;
+  // Final results: the winners are the highest AND the lowest totals (teams that didn't play are left out).
+  const played=rows.filter(r=>r.thru>0),win=new Set();
+  if(R&&played.length>1){
+    const hi=played[0].total,lo=played[played.length-1].total;
+    const top=played.filter(r=>r.total===hi),bot=played.filter(r=>r.total===lo);
+    [...top,...bot].forEach(r=>win.add(r.t.id));
+    const who=list=>list.map(r=>`<div class="wteam"><b>${esc(r.t.name)}</b>${r.t.players?`<span>${esc(r.t.players)}</span>`:""}</div>`).join("");
+    const fb=`<h2>🏁 Final results are in!</h2><p>Congratulations to our winners: the highest and the lowest scores.</p>
+      <div class="wins"><div class="win"><div class="wl">Highest score</div><div class="wn">${hi}<small>pts</small></div>${who(top)}</div>
+      <div class="win"><div class="wl">Lowest score</div><div class="wn">${lo}<small>pts</small></div>${who(bot)}</div></div>
+      <p class="note">Full results below. Tap a team to see how its score was figured.</p>`;
+    if($("finalBanner").innerHTML!==fb)$("finalBanner").innerHTML=fb;
+  }
+  $("finalBanner").hidden=!(R&&played.length>1);
   let html="",prev=null,pos=0;
   rows.forEach((r,i)=>{
     if(r.total!==prev){pos=i+1;prev=r.total}
@@ -765,8 +789,8 @@ function renderBoard(){
     const adjCls=r.adj>0?"p":r.adj<0?"m":"";
     html+=`<tr class="team ${pos===1&&r.thru+r.adj!==0?"lead":""}" data-id="${esc(r.t.id)}" tabindex="0">
       <td class="pos">${tie?"T":""}${pos}</td>
-      <td class="l"><div class="tname">${esc(r.t.name)}</div>${r.t.players?`<div class="players">${esc(r.t.players)}</div>`:""}${R?`<div class="players sm-only">${r.base} pts · ${r.pred!=null?"predicted "+r.pred:"no prediction"}</div>`:""}</td>
-      ${R?`<td class="hide-sm">${r.base}</td><td class="hide-sm">${r.pred??"–"}</td><td class="adj ${r.swing>0?"p":r.swing<0?"m":""}">${r.rule?sgn(r.swing):"–"}</td>`
+      <td class="l"><div class="tname">${esc(r.t.name)}${win.has(r.t.id)?` <span class="wtag">🏆 Winner</span>`:""}</div>${r.t.players?`<div class="players">${esc(r.t.players)}</div>`:""}${R?`<div class="players sm-only">${r.pred!=null?"Predicted "+r.pred:"No prediction"}</div>`:""}</td>
+      ${R?`<td class="raw">${r.thru?r.base:"–"}</td><td class="hide-sm">${r.pred??"–"}</td><td class="adj ${r.swing>0?"p":r.swing<0?"m":""}">${r.rule?sgn(r.swing):"–"}</td>`
         :`<td>${r.thru===0?"–":r.thru===n?"F":r.thru}</td><td class="hide-sm">${r.base}</td>`}
       <td class="adj ${adjCls}">${r.adj>0?"+"+r.adj:r.adj||"–"}</td>
       <td class="total">${r.total}</td></tr>`;
@@ -777,10 +801,10 @@ function renderBoard(){
 }
 function predLine(r){
   const rul=r.adj?` ${r.adj>0?"+":"−"} ${Math.abs(r.adj)} from ${Math.abs(r.adj)===1?"a ruling":"rulings"} = <b>${r.total}</b>`:"";
-  if(!r.rule)return `<p class="predline">No prediction entered, so the prediction rule doesn't change this team's score: ${r.base} gross pts${rul||` = <b>${r.total}</b>`}</p>`;
+  if(!r.rule)return `<p class="predline">No prediction entered, so the prediction rule doesn't change this team's score: ${r.base} raw pts${rul||` = <b>${r.total}</b>`}</p>`;
   const d=Math.abs(r.pred-r.base);
   const why=r.pred>r.base?`predicted ${r.pred}, ${d} over, so minus ${d}`:r.pred<r.base?`predicted ${r.pred}, ${d} under, so plus ${d}`:`predicted ${r.pred}, spot on, no change`;
-  return `<p class="predline">${r.base} gross pts (${why}) = ${rul?r.net:`<b>${r.net}</b>`}${rul}</p>`;
+  return `<p class="predline">${r.base} raw pts (${why}) = ${rul?r.net:`<b>${r.net}</b>`}${rul}</p>`;
 }
 function miniCard(id){
   const p=pars(),h=teamHoles(id);
