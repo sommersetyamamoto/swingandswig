@@ -98,6 +98,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .board td.raw{font-weight:600}
 .wtag{display:inline-block;font:700 11px var(--body);letter-spacing:.04em;text-transform:uppercase;background:var(--flag);color:var(--flag-ink);border-radius:3px;padding:2px 6px;vertical-align:middle;white-space:nowrap}
 .final{background:var(--head);color:#fff;border-radius:6px;padding:18px 16px;display:flex;flex-direction:column;gap:12px;border-top:4px solid var(--head-accent)}
+.final .committee{font:700 18px var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--head-accent);text-align:center}.final .committee b{color:#fff}
 .final h2{color:#fff;font-size:24px}.final p{margin:0;line-height:1.4}.final .note{color:#c9d3db}
 .wins{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .win{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
@@ -778,6 +779,7 @@ function renderBoard(){
     const fb=`<h2>🏁 Final results are in!</h2><p>Congratulations to our winners: the highest and the lowest scores.</p>
       <div class="wins"><div class="win"><div class="wl">Highest score</div><div class="wn">${hi}<small>pts</small></div>${who(top)}</div>
       <div class="win"><div class="wl">Lowest score</div><div class="wn">${lo}<small>pts</small></div>${who(bot)}</div></div>
+      <p class="committee">🎉 Congratulations, you're the <b>2027 planning committee!</b></p>
       <p class="note">Full results below. Tap a team to see how its score was figured.</p>`;
     if($("finalBanner").innerHTML!==fb)$("finalBanner").innerHTML=fb;
   }
