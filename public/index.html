@@ -187,6 +187,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .hole{font:700 13px var(--display);letter-spacing:.04em;text-transform:uppercase;text-align:center;background:var(--chip);border-radius:4px;padding:3px 4px;white-space:nowrap}
 .hole.n{background:var(--green);color:var(--green-ink)}
 @media (max-width:520px){nav{gap:0;overflow-x:auto;scrollbar-width:none;justify-content:space-between}nav button{padding:10px 6px;font-size:14px;letter-spacing:.03em;flex:none}}
+nav .sm{display:none}
+@media (max-width:419px){nav .lg{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}nav .sm{display:inline}}
 @media (max-width:359px){nav button{padding:10px 4px;font-size:12.5px;letter-spacing:.02em}}
 .meet{background:var(--chip);border-left:4px solid var(--green);border-radius:4px;padding:10px 12px;line-height:1.45}
 .groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
@@ -242,6 +244,23 @@ a.inline{color:var(--green);font-weight:600}
 .attach-prev .info b{display:block;color:var(--fg);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;background:var(--green);width:0;transition:width .2s}
+/* Photos tab */
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+@media (max-width:520px){.gal{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}}
+.gal button{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:4px;overflow:hidden;background:var(--chip);cursor:zoom-in;display:block;width:100%}
+.gal img,.gal video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.gal .play{position:absolute;inset:auto auto 6px 6px;background:rgba(0,0,0,.6);color:#fff;border-radius:3px;font:700 11px var(--body);padding:2px 6px}
+.viewer{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:grid;grid-template-rows:auto 1fr auto;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.vbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;font-size:14px}
+.vacts{display:flex;gap:6px}
+.vbtn{font:600 14px var(--body);color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:4px;padding:8px 12px;text-decoration:none;cursor:pointer}
+.vstage{min-height:0;display:grid;place-items:center;padding:0 8px;touch-action:pan-y}
+.vstage img,.vstage video{max-width:100%;max-height:100%;object-fit:contain}
+.vnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;background:rgba(255,255,255,.12);color:#fff;font:400 34px var(--body);cursor:pointer;border-radius:4px}
+.vnav.prev{left:6px}.vnav.next{right:6px}.vnav:disabled{opacity:0;pointer-events:none}
+.vcap{padding:10px 16px 14px;font-size:14px;line-height:1.4;max-height:30vh;overflow-y:auto}
+.vcap b{font-family:var(--display);text-transform:uppercase;letter-spacing:.03em;font-size:15px}
+.vcap .t{color:#bbb;font-size:13px}
 .lightbox{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:16px;cursor:zoom-out}
 .lightbox img{max-width:100%;max-height:100%;object-fit:contain}
 .composer{display:flex;gap:8px}
@@ -269,9 +288,10 @@ footer a{color:inherit}
       <div class="live off" id="live"><i></i><span>Connecting</span></div>
     </div>
     <nav role="tablist">
-      <button role="tab" id="tab-board" data-view="board" aria-selected="true">Leaderboard</button>
-      <button role="tab" id="tab-card" data-view="card" aria-selected="false">Scorecard</button>
+      <button role="tab" id="tab-board" data-view="board" aria-selected="true"><span class="lg">Leaderboard</span><span class="sm" aria-hidden="true">Board</span></button>
+      <button role="tab" id="tab-card" data-view="card" aria-selected="false"><span class="lg">Scorecard</span><span class="sm" aria-hidden="true">Card</span></button>
       <button role="tab" id="tab-chat" data-view="chat" aria-selected="false">Chat<span class="badge" id="chatBadge" hidden></span></button>
+      <button role="tab" id="tab-photos" data-view="photos" aria-selected="false">Photos</button>
       <button role="tab" id="tab-groups" data-view="groups" aria-selected="false">Groups</button>
       <button role="tab" id="tab-rules" data-view="rules" aria-selected="false">Rules</button>
       <button role="tab" id="tab-chair" data-view="chair" aria-selected="false" hidden>Chair</button>
@@ -322,6 +342,15 @@ footer a{color:inherit}
       <div class="sumline" id="sumline"></div>
       <div class="card" id="cardTable"></div>
       <p class="note">Tap any hole on the card to change it. Scores save automatically and show on the leaderboard within seconds. ★ marks a hole with one of your team's special rules.</p>
+    </div>
+  </section>
+
+  <!-- PHOTOS -->
+  <section class="wrap" id="view-photos" hidden>
+    <div class="panel">
+      <h2>Photos &amp; videos</h2>
+      <p class="note" id="galNote">Everything shared in the chat, newest first.</p>
+      <div class="gal" id="galGrid"></div>
     </div>
   </section>
 
@@ -459,6 +488,12 @@ footer a{color:inherit}
     </div>
   </section>
 </main>
+<div class="viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-label="Photo viewer">
+  <div class="vbar"><span id="vCount"></span><span class="vacts"><a id="vSave" class="vbtn" download>Save</a><button type="button" class="vbtn" id="vDel" hidden>Delete</button><button type="button" class="vbtn" id="vClose" aria-label="Close">✕</button></span></div>
+  <div class="vstage" id="vStage"></div>
+  <button type="button" class="vnav prev" id="vPrev" aria-label="Previous">‹</button><button type="button" class="vnav next" id="vNext" aria-label="Next">›</button>
+  <div class="vcap" id="vCap"></div>
+</div>
 <div class="lightbox" id="lightbox" hidden><img alt="Full-size photo"></div>
 <footer class="wrap">
   <div class="presented">Presented by
@@ -515,16 +550,76 @@ const sgn=n=>n>0?"+"+n:n<0?"−"+Math.abs(n):"0";
 function show(v){
   st.view=v;
   if(v==="chair")$("tab-chair").hidden=false;
-  ["board","card","groups","rules","chat","chair"].forEach(n=>{$("view-"+n).hidden=n!==v;$("tab-"+n).setAttribute("aria-selected",n===v)});
+  ["board","card","photos","groups","rules","chat","chair"].forEach(n=>{$("view-"+n).hidden=n!==v;$("tab-"+n).setAttribute("aria-selected",n===v)});
   if(v==="card")renderCard();
   if(v==="chat"){chat.unread=0;$("chatBadge").hidden=true;renderChat(true)}
   if(v==="chair")renderChairGate();
   if(v==="rules")renderRules();
   if(v==="groups")renderGroups();
+  if(v==="photos")loadGallery();
   if(location.hash.slice(1)!==v)history.replaceState(null,"","#"+v);
 }
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.view));
-window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["board","card","groups","rules","chat","chair"].includes(h)&&h!==st.view)show(h)});
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["board","card","photos","groups","rules","chat","chair"].includes(h)&&h!==st.view)show(h)});
+
+/* ---------- photos tab ---------- */
+const gal={items:[],ids:"",open:-1,loading:false};
+async function loadGallery(){
+  if(gal.loading)return;gal.loading=true;
+  try{const d=await API.call("GET","gallery");gal.items=d.items||[];renderGallery()}
+  catch(_){if(!gal.items.length)$("galNote").textContent="Couldn't load photos right now. Try again in a moment."}
+  finally{gal.loading=false}
+}
+// When a new photo shows up in chat while the Photos tab is open, fetch the list again.
+function galleryCheck(){
+  if($("view-photos").hidden)return;
+  const have=new Set(gal.items.map(g=>g.id));
+  if(chat.msgs.some(m=>m.media&&!have.has(m.media.id)))loadGallery();
+}
+const mediaSrc=id=>`/api/media/${encodeURIComponent(id)}/file`;
+function renderGallery(){
+  const ids=gal.items.map(g=>g.id).join();
+  const n=gal.items.length,ph=gal.items.filter(g=>g.kind!=="video").length,vd=n-ph;
+  $("galNote").textContent=n?`${ph} photo${ph===1?"":"s"}${vd?` and ${vd} video${vd===1?"":"s"}`:""} from the chat, newest first. Tap one to see it full size.`
+    :"No photos or videos yet. Share some in the Chat tab and they'll show up here.";
+  if(ids===gal.ids)return;gal.ids=ids;
+  $("galGrid").innerHTML=gal.items.map((g,i)=>`<button type="button" data-i="${i}" aria-label="${g.kind==="video"?"Video":"Photo"} from ${esc(g.name)}">${g.kind==="video"
+    ?`<video muted playsinline preload="metadata" src="${mediaSrc(g.id)}#t=0.1"></video><span class="play">▶ Video</span>`
+    :`<img loading="lazy" decoding="async" alt="" src="${mediaSrc(g.id)}">`}</button>`).join("");
+  $("galGrid").querySelectorAll("button").forEach(b=>b.onclick=()=>openViewer(+b.dataset.i));
+}
+function openViewer(i){
+  const g=gal.items[i];if(!g)return;gal.open=i;
+  const st_=$("vStage");st_.innerHTML="";
+  const el=document.createElement(g.kind==="video"?"video":"img");el.src=mediaSrc(g.id);
+  if(g.kind==="video"){el.controls=true;el.playsInline=true;el.autoplay=true}else el.alt=g.text||"Photo";
+  st_.appendChild(el);
+  const team=(cfg().teams||[]).find(t=>t.id===g.teamId);
+  const when=g.at?new Date(g.at).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"}):"";
+  $("vCap").innerHTML=`<b>${esc(g.name)}</b>${team?` · ${esc(team.name)}`:""} <span class="t">${esc(when)}</span>${g.text?`<div>${esc(g.text)}</div>`:""}`;
+  $("vCount").textContent=`${i+1} of ${gal.items.length}`;
+  $("vSave").href=mediaSrc(g.id);
+  $("vDel").hidden=!(g.mine||st.isChair);$("vDel").textContent="Delete";$("vDel").dataset.armed="";
+  $("vPrev").disabled=i===0;$("vNext").disabled=i===gal.items.length-1;
+  if($("viewer").hidden){$("viewer").hidden=false;document.body.style.overflow="hidden"}
+}
+function closeViewer(){$("viewer").hidden=true;$("vStage").innerHTML="";gal.open=-1;document.body.style.overflow=""}
+$("vClose").onclick=closeViewer;
+$("vPrev").onclick=()=>openViewer(gal.open-1);
+$("vNext").onclick=()=>openViewer(gal.open+1);
+document.addEventListener("keydown",e=>{if($("viewer").hidden)return;if(e.key==="Escape")closeViewer();if(e.key==="ArrowLeft")$("vPrev").click();if(e.key==="ArrowRight")$("vNext").click()});
+{let x0=null;$("vStage").addEventListener("touchstart",e=>{x0=e.touches[0].clientX},{passive:true});
+ $("vStage").addEventListener("touchend",e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>50)(dx<0?$("vNext"):$("vPrev")).click()})}
+$("vDel").onclick=async()=>{
+  const b=$("vDel"),g=gal.items[gal.open];if(!g)return;
+  if(!b.dataset.armed){b.dataset.armed="1";b.textContent="Tap again to delete";return}
+  b.disabled=true;
+  try{await API.call("DELETE","gallery/"+encodeURIComponent(g.id));
+    gal.items.splice(gal.open,1);chat.msgs=chat.msgs.filter(m=>!(m.media&&m.media.id===g.id));renderChat();renderGallery();
+    if(!gal.items.length)closeViewer();else openViewer(Math.min(gal.open,gal.items.length-1));
+  }catch(e){b.textContent=e.message||"Couldn't delete"}
+  finally{b.disabled=false}
+};
 
 /* ---------- chat ---------- */
 const REACTS=[["up","👍"],["lol","😂"],["fire","🔥"],["flag","⛳"],["beer","🍺"],["clap","👏"]];
@@ -1090,7 +1185,7 @@ function applyChat(msgs){
   if(pending)return; // keep optimistic reactions until saved
   if(chat.seen!==null&&$("view-chat").hidden){const fresh=msgs.filter(m=>!chat.seen.has(m.id)&&m.uid!==chat.me).length;if(fresh){chat.unread+=fresh;$("chatBadge").textContent=chat.unread;$("chatBadge").hidden=false}}
   chat.seen=new Set(msgs.map(m=>m.id));chat.msgs=msgs;
-  renderChat();
+  renderChat();galleryCheck();
 }
 function schedule(){clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)refresh()},POLL_MS)}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
@@ -1175,7 +1270,7 @@ $("pushPlugLink").onclick=e=>{e.preventDefault();show("chat");setTimeout(()=>$("
 /* ---------- boot ---------- */
 renderAll();loadDraft();renderName();renderChairGate();
 $("tab-chair").hidden=!API.pin;
-const h=(location.hash||"").slice(1);if(["board","card","groups","rules","chat","chair"].includes(h))show(h);
+const h=(location.hash||"").slice(1);if(["board","card","photos","groups","rules","chat","chair"].includes(h))show(h);
 refresh();schedule();initPush();
 })();
 </script>

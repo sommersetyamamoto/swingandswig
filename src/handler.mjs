@@ -220,6 +220,29 @@ async function teamName(store, id) {
   return config?.teams?.find((t) => t.id === id)?.name || "";
 }
 
+// Every photo/video posted in chat is also listed in the "gallery" blob, so the
+// Photos tab keeps it after the message scrolls out of the chat history.
+const GALLERY_KEEP = 2000;
+const galleryItem = (m) => ({
+  id: m.media.id, msgId: m.id, uid: m.uid, kind: m.media.kind, w: m.media.w, h: m.media.h,
+  name: m.name, teamId: m.teamId || "", text: m.text || "", at: m.at,
+});
+async function addToGallery(store, msgs) {
+  const items = msgs.filter((m) => m.media).map(galleryItem);
+  if (!items.length) return;
+  await mutate(store, "gallery", [], (list) => {
+    const have = new Set(list.map((g) => g.id));
+    return [...list, ...items.filter((g) => !have.has(g.id))].sort((a, b) => a.at - b.at).slice(-GALLERY_KEEP);
+  });
+}
+async function gallery(store, uid) {
+  // Union with chat so photos posted before the gallery existed show up too.
+  const [list, chat] = await Promise.all([read(store, "gallery", []), read(store, "chat", [])]);
+  const byId = new Map(list.map((g) => [g.id, g]));
+  for (const m of chat) if (m.media && !byId.has(m.media.id)) byId.set(m.media.id, galleryItem(m));
+  return [...byId.values()].sort((a, b) => b.at - a.at).map(({ uid: owner, ...g }) => ({ ...g, mine: !!uid && owner === uid }));
+}
+
 async function appendChat(store, msg) {
   let dropped = [];
   await mutate(store, "chat", [], (list) => {
@@ -227,7 +250,8 @@ async function appendChat(store, msg) {
     dropped = all.slice(0, Math.max(0, all.length - CHAT_KEEP));
     return all.slice(-CHAT_KEEP);
   });
-  await Promise.all(dropped.filter((m) => m.media).map((m) => deleteMedia(store, m.media.id)));
+  // Old messages leave the chat, but their photos and videos stay in the gallery.
+  await addToGallery(store, [msg, ...dropped]);
 }
 
 // A ruling shows in chat once it's public; hiding or removing it takes it back out.
@@ -479,6 +503,19 @@ export async function handle(req, { store, chairPin, waitUntil }) {
       }
     }
 
+    // ---- photos & videos ----
+    if (a === "gallery" && !b && method === "GET") return json({ items: await gallery(store, uid) });
+    if (a === "gallery" && b && !c && method === "DELETE") {
+      // For photos whose chat message has already scrolled away: the uploader or the chair can remove them.
+      const g = (await read(store, "gallery", [])).find((x) => x.id === b) || (await read(store, "chat", [])).find((m) => m.media?.id === b);
+      if (!g) throw new HttpError(404, "not_found", "No such photo.");
+      if (g.uid !== uid && !chair) throw new HttpError(403, "not_owner", "You can only delete your own photos.");
+      await mutate(store, "gallery", [], (list) => list.filter((x) => x.id !== b));
+      await mutate(store, "chat", [], (list) => list.filter((m) => m.media?.id !== b));
+      await deleteMedia(store, b);
+      return json({ ok: true });
+    }
+
     // ---- chat ----
     if (a === "chat") {
       if (!uid) throw new HttpError(400, "no_key", "Missing client key.");
@@ -526,7 +563,10 @@ export async function handle(req, { store, chairPin, waitUntil }) {
           return denied ? list : list.filter((x) => x.id !== b);
         });
         if (denied) throw new HttpError(403, "not_owner", "You can only delete your own messages.");
-        if (removed?.media) await deleteMedia(store, removed.media.id);
+        if (removed?.media) {
+          await mutate(store, "gallery", [], (list) => list.filter((g) => g.id !== removed.media.id));
+          await deleteMedia(store, removed.media.id);
+        }
         return json({ ok: true });
       }
     }

@@ -5,6 +5,7 @@ A live leaderboard for a Stableford scramble. Players enter scores from their ph
 - **Leaderboard**: live standings, tap a team to see its card, and the chair's rulings feed
 - **Scorecard**: one-tap stroke entry per hole, with points worked out for you
 - **Chat**: clubhouse trash talk with emoji reactions, photos, videos, and the chair's rulings
+- **Photos**: every photo and video from the chat in one gallery
 - **Notifications**: optional phone alerts for rulings and chat, plus Add to Home Screen as an app
 - **Chair** (password-protected): rulings, including hidden ones you reveal later, the "Roll a wildcard" button, scorecard lock, and event setup (name, course, date, 9 or 18 holes, pars, teams)
 
@@ -38,7 +39,8 @@ Then open http://localhost:8888 and use chair password `1234`. Local data is kep
 
 - Photos are shrunk on the phone (to 1600px JPEG) before uploading, so they're quick even on a weak signal.
 - Videos can be up to **50 MB** (roughly 30 seconds of iPhone 1080p video). They upload in 3 MB pieces because Netlify Functions accept about 6 MB per request, and they play back with seeking.
-- Files live in the same Netlify Blobs store as everything else. Deleting a message deletes its photo or video too. The chat keeps the newest 300 messages and removes older files with them.
+- Files live in the same Netlify Blobs store as everything else. Deleting a message deletes its photo or video too.
+- The **Photos** tab shows every photo and video shared in chat (`GET /api/gallery`), newest first, with a full-screen viewer (swipe or arrow keys, Save, Delete). The chat keeps the newest 300 messages, but photos and videos stay in the Photos tab after their message scrolls away. The uploader or the chair can delete one from the viewer.
 - Every view of a video streams through the site's function, so lots of video counts against your Netlify bandwidth and function usage.
 
 ## Team rule holes
