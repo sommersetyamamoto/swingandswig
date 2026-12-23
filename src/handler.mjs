@@ -13,8 +13,37 @@
 //   push    – { [uid]: { sub, prefs: "rulings" | "all", at } } phone notification subscriptions
 //   vapid   – the site's push signing keys, created on first use (or set
 //             VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY in Netlify to supply your own)
+//
+// Each year's tournament keeps its own copy of the event blobs (config, scores,
+// adjust, chat, gallery). The current year lives under "<year>/"; the 5th Annual
+// (2026) predates this and keeps the original unprefixed keys. Past years are
+// read-only: GET /api/state?event=2026 and GET /api/gallery?event=2026.
+// Photos/videos (media/...) and phone notifications (push, vapid) are shared.
 import { createHash, timingSafeEqual, randomBytes } from "node:crypto";
 import * as webpush from "web-push";
+
+export const CURRENT_EVENT = "2027";
+const EVENTS = {
+  2027: { prefix: "2027/", date: "2027-12-03", course: "" },
+  2026: { prefix: "", date: "", course: "Pearl at Kalauao", archived: true },
+};
+const EVENT_KEYS = new Set(["config", "scores", "adjust", "chat", "gallery"]);
+
+// A view of the store where the per-year keys point at one year's copy.
+function eventStore(store, ev) {
+  const k = (key) => (EVENT_KEYS.has(key) ? ev.prefix + key : key);
+  const ro = (key) => {
+    if (ev.archived && EVENT_KEYS.has(key)) throw new HttpError(403, "archived", "That year is archived and read-only.");
+  };
+  return {
+    get: (key, o) => store.get(k(key), o),
+    getWithMetadata: (key, o) => store.getWithMetadata(k(key), o),
+    getMetadata: (key, o) => store.getMetadata(k(key), o),
+    set: (key, v, o) => (ro(key), store.set(k(key), v, o)),
+    setJSON: (key, v, o) => (ro(key), store.setJSON(k(key), v, o)),
+    delete: (key, o) => (ro(key), store.delete(k(key), o)),
+  };
+}
 
 export const REACTS = ["up", "lol", "fire", "flag", "beer", "clap"];
 const DEFAULT_PARS = [4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 4, 3, 5, 4, 4, 3, 4, 5];
@@ -61,7 +90,7 @@ function needChair(chair) {
 }
 
 function defaultConfig() {
-  return { name: "Swing and Swig", course: "Pearl at Kalauao", date: "", holes: 18, pars: DEFAULT_PARS.slice(), teams: [], locked: false, predictionRule: false };
+  return { name: "Swing and Swig", course: EVENTS[CURRENT_EVENT].course, date: EVENTS[CURRENT_EVENT].date, holes: 18, pars: DEFAULT_PARS.slice(), teams: [], locked: false, predictionRule: false };
 }
 
 async function read(store, key, fallback) {
@@ -371,10 +400,15 @@ async function media(store, req, method, uid, b, c) {
   throw new HttpError(404, "not_found", "No such endpoint.");
 }
 
-export async function handle(req, { store, chairPin, waitUntil }) {
+export async function handle(req, { store: rawStore, chairPin, waitUntil }) {
   const url = new URL(req.url);
   const [a, b, c] = url.pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
   const method = req.method;
+  const asked = url.searchParams.get("event") || CURRENT_EVENT;
+  if (!EVENTS[asked]) return json({ error: "No such year.", code: "not_found" }, 404);
+  const EV = EVENTS[asked];
+  if (EV.archived && method !== "GET") return json({ error: "That year is archived and read-only.", code: "archived" }, 403);
+  const store = eventStore(rawStore, EV);
   const chair = chairFrom(req, chairPin);
   const uid = uidFrom(req);
   // Notifications go out after the response when the platform allows it (Netlify's waitUntil).

@@ -35,6 +35,15 @@ npm run dev
 
 Then open http://localhost:8888 and use chair password `1234`. Local data is kept in memory and resets when the server stops. `netlify dev` also works if you have the Netlify CLI.
 
+## Years and the archive
+
+The site shows the current tournament (the 6th Annual, December 3, 2027). The 5th Annual (2026) is a read-only archive at `/?year=2026`, linked from the Leaderboard and the footer: final results, scorecards, chat, photos, groups and rules, exactly as they ended.
+
+- Each year keeps its own copy of the event data in Netlify Blobs. 2027 uses keys under `2027/` (`2027/config`, `2027/scores`, …); 2026 keeps the original unprefixed keys, so nothing was moved or copied. Photos/videos and phone notification sign-ups are shared across years.
+- The API reads a past year with `?event=2026` and refuses any change to it.
+- To start another year later: add it to `EVENTS` and set `CURRENT_EVENT` in `src/handler.mjs`, mark the previous year `archived: true`, then update `CURRENT_YEAR` and the archive links in `public/index.html`.
+- The 2026 groups, team rules and ★ rule holes are built into the page for the archive only. For 2027 the Groups and Rules tabs say they're coming soon until they're added.
+
 ## Photos and videos in chat
 
 - Photos are shrunk on the phone (to 1600px JPEG) before uploading, so they're quick even on a weak signal.
