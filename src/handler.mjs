@@ -120,10 +120,11 @@ function cleanConfig(b, cur) {
     pars.push(p >= 3 && p <= 6 ? p : DEFAULT_PARS[i]);
   }
   const seen = new Set();
+  const okId = (v) => typeof v === "string" && /^[A-Za-z0-9_-]{1,24}$/.test(v);
   const teams = (Array.isArray(b.teams) ? b.teams : [])
     .slice(0, 60)
     .map((t) => ({
-      id: /^[A-Za-z0-9_-]{1,24}$/.test(t?.id) ? t.id : "t" + newId().slice(0, 8),
+      id: okId(t?.id) ? t.id : "t" + newId().slice(0, 8),
       name: str(t?.name, 40),
       players: str(t?.players, 120),
       // Holes with a team-specific rule (highlighted on the scorecard). Left out = use the app's built-in list.
@@ -131,8 +132,18 @@ function cleanConfig(b, cur) {
       prediction: t?.prediction === "" || t?.prediction == null || !Number.isFinite(+t.prediction) ? null : Math.max(0, Math.min(200, Math.round(+t.prediction))),
     }))
     .filter((t) => t.name && !seen.has(t.id) && seen.add(t.id));
+  // People coming, before (or without) teams. Rulings can name a person as well as a team.
+  const seenA = new Set(), seenN = new Set();
+  const attendees = (Array.isArray(b.attendees) ? b.attendees : [])
+    .slice(0, 300)
+    .map((x) => ({ id: okId(x?.id) ? x.id : "p" + newId().slice(0, 8), name: str(x?.name, 60) }))
+    .filter((x) => {
+      const k = x.name.toLowerCase().replace(/\s+/g, " ");
+      if (!x.name || seenA.has(x.id) || seenN.has(k) || seen.has(x.id)) return false;
+      seenA.add(x.id); seenN.add(k); return true;
+    });
   const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : "";
-  return { name: str(b.name, 80) || "Swing and Swig", course: str(b.course, 80), date, holes, pars, teams, locked: !!cur?.locked, predictionRule: !!cur?.predictionRule };
+  return { name: str(b.name, 80) || "Swing and Swig", course: str(b.course, 80), date, holes, pars, teams, attendees, locked: !!cur?.locked, predictionRule: !!cur?.predictionRule };
 }
 
 async function state(store, chair, uid) {
@@ -244,9 +255,10 @@ async function notify(ctx, payload, { kind, skipUid = null, onlyUid = null }) {
     });
 }
 
+// A ruling (or chat message) names a team or an attendee.
 async function teamName(store, id) {
   const config = await read(store, "config", null);
-  return config?.teams?.find((t) => t.id === id)?.name || "";
+  return (config?.teams?.find((t) => t.id === id) || config?.attendees?.find((x) => x.id === id))?.name || "";
 }
 
 // Every photo/video posted in chat is also listed in the "gallery" blob, so the
@@ -290,7 +302,7 @@ async function postRuling(ctx, item) {
     ruling: { adjustId: item.id, teamId: item.teamId, points: item.points, reason: item.reason },
   });
   ctx.later(async () => {
-    const team = (await teamName(ctx.store, item.teamId)) || "A team";
+    const team = (await teamName(ctx.store, item.teamId)) || "Someone";
     const pts = `${item.points > 0 ? "+" : ""}${item.points}`;
     await notify(ctx, { title: "⚖️ Chair's ruling", body: `${pts} ${team}: ${item.reason || "The chair's decision is final."}`, url: "/#chat", tag: "ruling-" + item.id }, { kind: "ruling" });
   });
@@ -479,7 +491,7 @@ export async function handle(req, { store: rawStore, chairPin, waitUntil }) {
       if (method === "POST" && !b) {
         const points = Math.round(+body.points);
         if (!(points >= -10 && points <= 10) || !points) throw bad("Points must be -10 to 10 and not zero.");
-        const teamId = String(body.teamId || "");
+        const teamId = String(body.teamId || ""); // a team id or an attendee id
         const item = { id: newId(), teamId, points, reason: str(body.reason, 120), hidden: !!body.hidden, at: Date.now() };
         await mutate(store, "adjust", [], (list) => [...list, item].slice(-500));
         if (!item.hidden) await postRuling(ctx, item);

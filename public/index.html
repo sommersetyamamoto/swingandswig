@@ -74,7 +74,7 @@ button.btn.primary{background:var(--green);border-color:var(--green);color:var(-
 button.btn.flag{background:var(--flag);border-color:var(--flag);color:var(--flag-ink)}
 button.btn.danger{color:var(--minus)}
 button.btn:disabled{opacity:.5;cursor:default}
-input,select{font:inherit;color:var(--fg);background:var(--board);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-width:0}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--board);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-width:0}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);flex:1 1 180px;min-width:0}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
 
@@ -188,6 +188,11 @@ footer #footArch{display:block;margin-bottom:8px}
 body.archive #archLink,body.archive #footArch,body.archive #chairLink,body.archive #tab-chair,body.archive #chatForm,body.archive #nameAsk,body.archive #nameShow,
 body.archive #attachPrev,body.archive #pushPanel,body.archive #pushPlug,body.archive .reacts .add,body.archive .reacts .del,body.archive .picker,body.archive #vDel{display:none!important}
 body.archive .reacts button{pointer-events:none}
+.att{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}
+.att li{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--chip);border-radius:4px;padding:8px 10px;min-width:0}
+.att li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.apts{font:800 16px var(--display);font-variant-numeric:tabular-nums}.apts.p{color:var(--plus)}.apts.m{color:var(--minus)}
+body.noteams #boardWrap,body.noteams #view-board > .legend{display:none}
 /* Rules */
 .rules ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;line-height:1.45}
 .rblock{display:flex;flex-direction:column;gap:10px}
@@ -327,6 +332,11 @@ footer a{color:inherit}
       <div class="sd-d">Friday, December&nbsp;3, 2027</div>
       <p>The <b>6th Annual Swing &amp; Swig</b> is on. Teams, groups and rules will be posted here closer to the day.</p>
     </div>
+    <div class="panel" id="attPanel" hidden>
+      <h2>Who's coming</h2>
+      <p class="note" id="attCount"></p>
+      <ul class="att" id="attList"></ul>
+    </div>
     <div class="final" id="finalBanner" hidden></div>
     <div class="board" id="boardWrap">
       <table>
@@ -465,9 +475,9 @@ footer a{color:inherit}
     <div id="chairTools" hidden style="display:flex;flex-direction:column;gap:20px">
     <div class="panel">
       <h2>Rulings</h2>
-      <p class="note">Award or deduct points from any team. Rulings also post to the chat. Hidden rulings don't count, and players can't see them, until you reveal them, which is when they hit the chat. Good for a post-round announcement.</p>
+      <p class="note">Award or deduct points from any team or attendee. Rulings also post to the chat. Hidden rulings don't count, and players can't see them, until you reveal them, which is when they hit the chat. Good for a post-round announcement.</p>
       <div class="row">
-        <label class="f">Team<select id="adjTeam"></select></label>
+        <label class="f">Team or person<select id="adjTeam"></select></label>
         <div class="stepper"><button id="adjMinus" aria-label="Fewer points">−</button><output id="adjPts" class="num">+1</output><button id="adjPlus" aria-label="More points">+</button></div>
       </div>
       <label class="f">Reason<input id="adjReason" maxlength="120" placeholder="Bought the chair a mai tai"></label>
@@ -511,6 +521,9 @@ footer a{color:inherit}
       <div class="teamhead"><span>Team</span><span>Players</span><span style="text-align:center">Prediction</span><span>★ Rule holes</span><span>Remove</span></div>
       <div id="teamList" style="display:flex;flex-direction:column;gap:8px"></div>
       <div class="row"><button class="btn" id="addTeam">Add team</button></div>
+      <h3>Attendees</h3>
+      <p class="note">Everyone who's coming, one name per line. They show on the Leaderboard, and you can give rulings to a person as well as a team.</p>
+      <textarea id="cfAtt" rows="8" placeholder="Gregg Kodama&#10;Olivia Torres"></textarea>
       <div class="row" style="justify-content:flex-end"><span class="status" id="cfStatus"></span><button class="btn primary" id="cfSave">Save setup</button></div>
     </div>
 
@@ -682,14 +695,16 @@ function findPlayer(typed){
 }
 function chatTeamId(){const p=findPlayer(chat.name);return p?p.team.id:(ls.get(TEAM_KEY)||"")}
 function renderRoster(){
-  const opts=roster().map(p=>`<option value="${esc(p.name)}">${esc(p.team.name)}</option>`).join("");
+  const r=roster(),have=new Set(r.map(p=>norm(p.name)));
+  const opts=r.map(p=>`<option value="${esc(p.name)}">${esc(p.team.name)}</option>`).join("")
+    +(cfg().attendees||[]).filter(x=>!have.has(norm(x.name))).map(x=>`<option value="${esc(x.name)}"></option>`).join("");
   if($("playerList").innerHTML!==opts)$("playerList").innerHTML=opts;
   const p=findPlayer(chat.name);$("nameTeam").textContent=p?" · "+p.team.name:"";
   nameHint();
 }
 function nameHint(){
   const v=$("chatName").value.trim(),p=findPlayer(v);
-  $("nameHint").textContent=!v?"":p?`Team: ${p.team.name}`:roster().length?"Not on the team list. That's fine, you can still chat.":"";
+  $("nameHint").textContent=!v?"":p?`Team: ${p.team.name}`:roster().length&&!(cfg().attendees||[]).some(x=>norm(x.name)===norm(v))?"Not on the team list. That's fine, you can still chat.":"";
 }
 $("chatName").addEventListener("input",nameHint);
 function renderName(){
@@ -722,7 +737,7 @@ function msgHtml(m,teams){
   if(m.kind==="ruling"&&m.ruling){
     const p=+m.ruling.points;
     return `<div class="msg ruling-msg"><div class="who"><b>⚖️ Chair's ruling</b> · ${time}</div>
-      <div class="rcard"><span class="pts ${p>=0?"p":"m"}">${p>0?"+":""}${p}</span><div><b>${esc(teams[m.ruling.teamId]||"Former team")}</b><div>${esc(m.ruling.reason||"No reason given. The chair's decision is final.")}</div></div></div>
+      <div class="rcard"><span class="pts ${p>=0?"p":"m"}">${p>0?"+":""}${p}</span><div><b>${esc(teams[m.ruling.teamId]||"No longer listed")}</b><div>${esc(m.ruling.reason||"No reason given. The chair's decision is final.")}</div></div></div>
       ${reacts()}</div>`;
   }
   const who=mine?"You":(m.name||"A golfer");
@@ -735,7 +750,7 @@ function msgHtml(m,teams){
 function renderChat(scroll){
   const log=$("chatLog");
   const atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<60;
-  const teams=Object.fromEntries((cfg().teams||[]).map(t=>[t.id,t.name]));
+  const teams=whoNames();
   if(!chat.msgs.length){log.innerHTML=`<p class="note">No messages yet. Post the first one below.</p>`;msgNodes.clear();return}
   log.querySelector(":scope > .note")?.remove();
   const keep=new Set();let prev=null;
@@ -898,6 +913,7 @@ function renderBoard(){
   const teams=cfg().teams||[],body=$("boardBody");
   if(!st.ready&&!st.config){return}
   $("saveDate").hidden=ARCHIVE||!!teams.length;
+  document.body.classList.toggle("noteams",!ARCHIVE&&!teams.length);
   if(!teams.length){body.innerHTML=`<tr><td colspan="6" class="empty">${ARCHIVE?"No teams.":"No teams yet. They'll show up here once the tournament chair adds them."}</td></tr>`;return}
   const rows=teams.map(t=>({t,...teamCalc(t.id)})).sort((a,b)=>b.total-a.total||b.base-a.base||a.t.name.localeCompare(b.t.name));
   const n=pars().length,R=!!cfg().predictionRule,cols=R?7:6;
@@ -950,11 +966,21 @@ function miniCard(id){
   p.forEach((par,i)=>{const s=h[i+1];a+=`<th>${i+1}</th>`;b+=`<td>${par}</td>`;c+=`<td>${s==null?"":s==="P"?"X":s}</td>`;d+=`<td>${s==null?"":pts(s,par)}</td>`});
   return `<div class="mini"><table>${a}</tr>${b}</tr>${c}</tr>${d}</tr></table></div>`;
 }
+/* Rulings can name a team or an attendee. */
+function whoNames(){const c=cfg();return Object.fromEntries([...(c.teams||[]),...(c.attendees||[])].map(t=>[t.id,t.name]))}
+function personPts(id){return st.adjust.filter(a=>a.teamId===id&&!a.hidden).reduce((t,a)=>t+(+a.points||0),0)}
+function renderAttendees(){
+  const list=(cfg().attendees||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
+  $("attPanel").hidden=!list.length;if(!list.length)return;
+  $("attCount").textContent=`${list.length} ${list.length===1?"person":"people"} so far. Rulings against anyone show here too.`;
+  const html=list.map(x=>{const p=personPts(x.id);return `<li><span>${esc(x.name)}</span>${p?`<span class="apts ${p>0?"p":"m"}">${p>0?"+":"−"}${Math.abs(p)}</span>`:""}</li>`}).join("");
+  if($("attList").innerHTML!==html)$("attList").innerHTML=html;
+}
 function renderFeed(){
-  const teams=Object.fromEntries((cfg().teams||[]).map(t=>[t.id,t.name]));
+  const teams=whoNames();
   const list=st.adjust.filter(a=>!a.hidden).sort((x,y)=>(y.at||0)-(x.at||0));
   if(!list.length){$("feed").innerHTML=`<p class="note">No rulings yet. The tournament chair may add or deduct points at any time, for any reason.</p>`;return}
-  $("feed").innerHTML=list.map(a=>{const p=+a.points;return `<div class="ruling"><span class="pts ${p>=0?"p":"m"}">${p>0?"+":""}${p}</span><div><b>${esc(teams[a.teamId]||"Former team")}</b><div>${esc(a.reason||"No reason given. The chair's decision is final.")}</div><div class="players">${a.at?new Date(a.at).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):""}</div></div></div>`}).join("");
+  $("feed").innerHTML=list.map(a=>{const p=+a.points;return `<div class="ruling"><span class="pts ${p>=0?"p":"m"}">${p>0?"+":""}${p}</span><div><b>${esc(teams[a.teamId]||"No longer listed")}</b><div>${esc(a.reason||"No reason given. The chair's decision is final.")}</div><div class="players">${a.at?new Date(a.at).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):""}</div></div></div>`}).join("");
 }
 
 /* ---------- scorecard ---------- */
@@ -969,9 +995,12 @@ function renderTeamSel(){
   const opts=!teams.length?`<option value="">${st.ready?"No teams set up yet":"Loading teams…"}</option>`
     :(st.team?"":`<option value="" selected disabled>Choose your team…</option>`)+list;
   if($("teamSel").innerHTML!==opts)$("teamSel").innerHTML=opts;
-  const keep=$("adjTeam").value,adj=teams.length?list.replace(/ selected/g,""):`<option value="">No teams set up yet</option>`;
+  const att=(cfg().attendees||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
+  const keep=$("adjTeam").value,adj=!teams.length&&!att.length?`<option value="">Add teams or attendees in Event setup</option>`
+    :(teams.length?`<optgroup label="Teams">${list.replace(/ selected/g,"")}</optgroup>`:"")
+    +(att.length?`<optgroup label="Attendees">${att.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</optgroup>`:"");
   if($("adjTeam").innerHTML!==adj)$("adjTeam").innerHTML=adj;
-  if(keep&&teams.find(t=>t.id===keep))$("adjTeam").value=keep;
+  if(keep&&whoNames()[keep])$("adjTeam").value=keep;
 }
 $("teamSel").onchange=e=>{st.team=e.target.value;ls.set(TEAM_KEY,st.team);st.hole=firstOpen();renderCard()};
 /* Holes with a team-specific rule get a ★ on that team's scorecard (the rule text itself isn't shown).
@@ -1095,14 +1124,14 @@ $("reasonChips").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("adjReas
 function setAdjPts(v){st.adjPts=Math.max(-10,Math.min(10,v))||0;$("adjPts").textContent=(st.adjPts>0?"+":"")+st.adjPts}
 $("adjMinus").onclick=()=>setAdjPts(st.adjPts-1);$("adjPlus").onclick=()=>setAdjPts(st.adjPts+1);
 $("wildcard").onclick=()=>{
-  const teams=cfg().teams||[];if(!teams.length)return;
+  const teams=[...(cfg().teams||[]),...(cfg().attendees||[])];if(!teams.length)return;
   const t=teams[Math.floor(Math.random()*teams.length)];$("adjTeam").value=t.id;
   let v=0;while(v===0)v=Math.floor(Math.random()*7)-3;setAdjPts(v);
   $("adjReason").value=REASONS[Math.floor(Math.random()*REASONS.length)];
   $("adjStatus").textContent="Wildcard rolled. Edit it if you like, then add the ruling.";
 };
 $("adjAdd").onclick=async()=>{
-  const teamId=$("adjTeam").value;if(!teamId||!st.adjPts){$("adjStatus").textContent="Pick a team and a non-zero number of points.";return}
+  const teamId=$("adjTeam").value;if(!teamId||!st.adjPts){$("adjStatus").textContent="Pick a team or person and a non-zero number of points.";return}
   const doc={teamId,points:st.adjPts,reason:$("adjReason").value.trim(),hidden:$("adjHidden").checked};
   $("adjAdd").disabled=true;
   try{await API.call("POST","adjust",doc);$("adjReason").value="";$("adjStatus").textContent=doc.hidden?"Hidden ruling saved. Reveal it when you're ready.":"Ruling posted to the leaderboard.";await refresh()}
@@ -1110,10 +1139,10 @@ $("adjAdd").onclick=async()=>{
   $("adjAdd").disabled=false;
 };
 function renderAdjList(){
-  const teams=Object.fromEntries((cfg().teams||[]).map(t=>[t.id,t.name]));
+  const teams=whoNames();
   const list=st.adjust.slice().sort((x,y)=>(y.at||0)-(x.at||0));
   $("adjList").innerHTML=list.length?list.map(a=>{const p=+a.points;return `<div class="item"><span class="ruling"><span class="pts ${p>=0?"p":"m"}" style="display:block">${p>0?"+":""}${p}</span></span>
-    <div style="min-width:0"><b>${esc(teams[a.teamId]||"Former team")}</b> ${a.hidden?'<span class="tag hid">Hidden</span>':'<span class="tag">Live</span>'}<div class="players">${esc(a.reason||"No reason given")}</div></div>
+    <div style="min-width:0"><b>${esc(teams[a.teamId]||"No longer listed")}</b> ${a.hidden?'<span class="tag hid">Hidden</span>':'<span class="tag">Live</span>'}<div class="players">${esc(a.reason||"No reason given")}</div></div>
     <div class="acts"><button class="btn" data-act="toggle" data-id="${esc(a.id)}">${a.hidden?"Reveal":"Hide"}</button>
     <button class="btn danger" data-act="del" data-id="${esc(a.id)}">${st.confirmDel===a.id?"Confirm remove":"Remove"}</button></div></div>`}).join(""):`<p class="note">No rulings yet.</p>`;
   $("adjList").querySelectorAll("button").forEach(b=>b.onclick=async()=>{
@@ -1169,9 +1198,9 @@ $("lockChk").onchange=async e=>{
 };
 
 /* ---------- chair: setup ---------- */
-function loadDraft(){const c=cfg();st.draft={name:c.name||"Swing and Swig",course:c.course??DEFAULT_COURSE,date:c.date||"",holes:c.holes||18,pars:(c.pars||DEFAULT_PARS).concat(DEFAULT_PARS.slice((c.pars||DEFAULT_PARS).length)).slice(0,18),teams:(c.teams||[]).map(t=>({...t,rh:ruleHoles(t).join(", ")}))};renderSetup()}
+function loadDraft(){const c=cfg();st.draft={name:c.name||"Swing and Swig",course:c.course??DEFAULT_COURSE,date:c.date||"",holes:c.holes||18,pars:(c.pars||DEFAULT_PARS).concat(DEFAULT_PARS.slice((c.pars||DEFAULT_PARS).length)).slice(0,18),teams:(c.teams||[]).map(t=>({...t,rh:ruleHoles(t).join(", ")})),att:(c.attendees||[]).map(x=>x.name).join("\n")};renderSetup()}
 function renderSetup(){
-  const d=st.draft;$("cfName").value=d.name;$("cfCourse").value=d.course;$("cfDate").value=d.date;$("cfHoles").value=String(d.holes);
+  const d=st.draft;$("cfAtt").value=d.att||"";$("cfName").value=d.name;$("cfCourse").value=d.course;$("cfDate").value=d.date;$("cfHoles").value=String(d.holes);
   let g="";for(let i=0;i<d.holes;i++)g+=`<label>${i+1}<input type="number" min="3" max="6" id="par${i}" value="${d.pars[i]}" inputmode="numeric"></label>`;
   $("parGrid").innerHTML=g;
   $("parGrid").querySelectorAll("input").forEach((inp,i)=>inp.oninput=()=>{d.pars[i]=Math.max(3,Math.min(6,+inp.value||4));parTot()});
@@ -1186,14 +1215,17 @@ $("cfHoles").onchange=e=>{st.draft.holes=+e.target.value;renderSetup()};
 $("addTeam").onclick=()=>{st.draft.teams.push({id:"t"+Math.random().toString(36).slice(2,8),name:`Team ${st.draft.teams.length+1}`,players:""});renderSetup();const i=st.draft.teams.length-1;$("tn"+i).focus();$("tn"+i).select()};
 $("cfSave").onclick=async()=>{
   const d=st.draft,teams=d.teams.filter(t=>t.name.trim()).map(t=>({id:t.id,name:t.name.trim(),players:(t.players||"").trim(),prediction:t.prediction==null||t.prediction===""||isNaN(t.prediction)?null:+t.prediction,ruleHoles:t.rh===undefined?undefined:parseHoles(t.rh,d.holes)}));  // untouched new team: use the built-in list
-  const out={name:d.name.trim()||"Swing and Swig",course:d.course.trim(),date:d.date,holes:d.holes,pars:d.pars.slice(0,d.holes),teams};
+  // Keep each attendee's id (and so their rulings) when the list is edited, matching by name.
+  const old=new Map((cfg().attendees||[]).map(x=>[norm(x.name),x.id]));
+  const attendees=$("cfAtt").value.split("\n").map(x=>x.trim()).filter(Boolean).map(name=>({id:old.get(norm(name)),name}));
+  const out={name:d.name.trim()||"Swing and Swig",course:d.course.trim(),date:d.date,holes:d.holes,pars:d.pars.slice(0,d.holes),teams,attendees};
   $("cfSave").disabled=true;$("cfStatus").textContent="Saving…";
   try{await API.call("PUT","config",out);await refresh();loadDraft();$("cfStatus").textContent="Setup saved. Everyone sees it now."}
   catch(e){$("cfStatus").textContent=e.status===403?"Your chair sign-in has expired. Sign in again.":"Couldn't save the setup. Try again."}
   $("cfSave").disabled=false;
 };
 
-function renderAll(){renderHeader();renderTeamSel();renderRoster();renderBoard();renderFeed();if(!$("view-card").hidden)renderCard();if(!$("view-rules").hidden)renderRules();if(!$("view-groups").hidden)renderGroups();if(st.isChair){renderAdjList();$("lockChk").checked=!!cfg().locked;renderFinal()}}
+function renderAll(){renderHeader();renderTeamSel();renderRoster();renderBoard();renderAttendees();renderFeed();if(!$("view-card").hidden)renderCard();if(!$("view-rules").hidden)renderRules();if(!$("view-groups").hidden)renderGroups();if(st.isChair){renderAdjList();$("lockChk").checked=!!cfg().locked;renderFinal()}}
 
 /* ---------- sync (polls the server every few seconds) ---------- */
 let pending=0,writeSeq=0,lastRaw="",firstCfg=true,timer=null,inflight=null;
