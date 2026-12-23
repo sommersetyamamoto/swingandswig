@@ -1235,7 +1235,13 @@ $("cfSave").onclick=async()=>{
   $("cfSave").disabled=false;
 };
 
-function renderAll(){renderHeader();renderTeamSel();renderRoster();renderBoard();renderAttendees();renderFeed();if(!$("view-card").hidden)renderCard();if(!$("view-rules").hidden)renderRules();if(!$("view-groups").hidden)renderGroups();if(st.isChair){renderAdjList();$("lockChk").checked=!!cfg().locked;renderFinal()}}
+/* The Scorecard tab only appears once the chair has added teams (the archive always has them). */
+function renderCardTab(){
+  const none=!ARCHIVE&&!(cfg().teams||[]).length;
+  $("tab-card").hidden=none;
+  if(none&&st.ready&&st.view==="card")show("board");
+}
+function renderAll(){renderCardTab();renderHeader();renderTeamSel();renderRoster();renderBoard();renderAttendees();renderFeed();if(!$("view-card").hidden)renderCard();if(!$("view-rules").hidden)renderRules();if(!$("view-groups").hidden)renderGroups();if(st.isChair){renderAdjList();$("lockChk").checked=!!cfg().locked;renderFinal()}}
 
 /* ---------- sync (polls the server every few seconds) ---------- */
 let pending=0,writeSeq=0,lastRaw="",firstCfg=true,timer=null,inflight=null;
