@@ -24,7 +24,7 @@ import * as webpush from "web-push";
 
 export const CURRENT_EVENT = "2027";
 const EVENTS = {
-  2027: { prefix: "2027/", date: "2027-12-03", course: "" },
+  2027: { prefix: "2027/", date: "2027-12-03", course: "Pearl at Kalauao" },
   2026: { prefix: "", date: "", course: "Pearl at Kalauao", archived: true },
 };
 const EVENT_KEYS = new Set(["config", "scores", "adjust", "chat", "gallery"]);
