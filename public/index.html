@@ -191,6 +191,7 @@ body.archive .reacts button{pointer-events:none}
 .att{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}
 .att li{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--chip);border-radius:4px;padding:8px 10px;min-width:0}
 .att li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att li small{display:block;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
 .apts{font:800 16px var(--display);font-variant-numeric:tabular-nums}.apts.p{color:var(--plus)}.apts.m{color:var(--minus)}
 body.noteams #boardWrap,body.noteams #view-board > .legend{display:none}
 /* Rules */
@@ -522,7 +523,7 @@ footer a{color:inherit}
       <div id="teamList" style="display:flex;flex-direction:column;gap:8px"></div>
       <div class="row"><button class="btn" id="addTeam">Add team</button></div>
       <h3>Attendees</h3>
-      <p class="note">Everyone who's coming, one name per line. They show on the Leaderboard, and you can give rulings to a person as well as a team.</p>
+      <p class="note">Everyone who's coming, one name per line. They show on the Leaderboard, and you can give rulings to a person as well as a team. Once a person's name is in a team's Players (full name, or just their first name if it's unique), their ruling points count for that team.</p>
       <textarea id="cfAtt" rows="8" placeholder="Gregg Kodama&#10;Olivia Torres"></textarea>
       <div class="row" style="justify-content:flex-end"><span class="status" id="cfStatus"></span><button class="btn primary" id="cfSave">Save setup</button></div>
     </div>
@@ -587,7 +588,9 @@ function teamHoles(id){return (st.scores[id]&&st.scores[id].holes)||{}}
 function teamCalc(id){
   const h=teamHoles(id),p=pars();let base=0,thru=0;
   p.forEach((par,i)=>{const s=h[i+1];if(s!=null){thru++;base+=pts(s,par)}});
-  const adj=st.adjust.filter(a=>a.teamId===id&&!a.hidden).reduce((t,a)=>t+(+a.points||0),0);
+  // A ruling given to an attendee counts for their team once they're on one.
+  const mates=new Set((cfg().attendees||[]).filter(x=>{const t=teamOfPerson(x.name);return t&&t.id===id}).map(x=>x.id));
+  const adj=st.adjust.filter(a=>(a.teamId===id||mates.has(a.teamId))&&!a.hidden).reduce((t,a)=>t+(+a.points||0),0);
   // Prediction rule (chair turns it on after the round): predicted higher than you scored → minus the
   // difference; predicted lower → plus the difference. Applied to the gross points, then rulings are added.
   const team=(cfg().teams||[]).find(t=>t.id===id),pred=team&&team.prediction!=null&&team.prediction!==""?+team.prediction:null;
@@ -967,13 +970,20 @@ function miniCard(id){
   return `<div class="mini"><table>${a}</tr>${b}</tr>${c}</tr>${d}</tr></table></div>`;
 }
 /* Rulings can name a team or an attendee. */
-function whoNames(){const c=cfg();return Object.fromEntries([...(c.teams||[]),...(c.attendees||[])].map(t=>[t.id,t.name]))}
+/* Which team an attendee is on: matched by name against the team's Players field
+   (full name, or a unique first name like "Dre" for "Dre Kalili"). */
+function teamOfPerson(name){
+  const p=findPlayer(name);if(p)return p.team;
+  const q=norm(name),r=roster().filter(x=>{const n=norm(x.name);return n&&(q.startsWith(n+" ")||q.split(" ")[0]===n)});
+  return r.length===1?r[0].team:null;
+}
+function whoNames(){const c=cfg();return Object.fromEntries([...(c.teams||[]).map(t=>[t.id,t.name]),...(c.attendees||[]).map(x=>{const t=teamOfPerson(x.name);return [x.id,t?`${x.name} · ${t.name}`:x.name]})])}
 function personPts(id){return st.adjust.filter(a=>a.teamId===id&&!a.hidden).reduce((t,a)=>t+(+a.points||0),0)}
 function renderAttendees(){
   const list=(cfg().attendees||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
   $("attPanel").hidden=!list.length;if(!list.length)return;
-  $("attCount").textContent=`${list.length} ${list.length===1?"person":"people"} so far. Rulings against anyone show here too.`;
-  const html=list.map(x=>{const p=personPts(x.id);return `<li><span>${esc(x.name)}</span>${p?`<span class="apts ${p>0?"p":"m"}">${p>0?"+":"−"}${Math.abs(p)}</span>`:""}</li>`}).join("");
+  $("attCount").textContent=`${list.length} ${list.length===1?"person":"people"} so far. Points from rulings show here, and count for each person's team once teams are set.`;
+  const html=list.map(x=>{const p=personPts(x.id),t=teamOfPerson(x.name);return `<li><span>${esc(x.name)}${t?`<small>${esc(t.name)}</small>`:""}</span>${p?`<span class="apts ${p>0?"p":"m"}">${p>0?"+":"−"}${Math.abs(p)}</span>`:""}</li>`}).join("");
   if($("attList").innerHTML!==html)$("attList").innerHTML=html;
 }
 function renderFeed(){
